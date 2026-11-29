@@ -30,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
@@ -77,6 +78,7 @@ fun HistoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
+    var mostrarGraficos by rememberSaveable { mutableStateOf(false) }
 
     AquaTrazScreen {
         AquaTrazHeader()
@@ -278,6 +280,71 @@ fun HistoryScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = { mostrarGraficos = !mostrarGraficos },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (mostrarGraficos) "Ocultar gráficos" else "Ver gráficos de análisis")
+        }
+
+        if (mostrarGraficos) {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Evolución de muestras", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    val evolucion = vm.evolucionTemporal.takeLast(7)
+                    val maxMuestras = evolucion.maxOfOrNull { it.cantidad }?.coerceAtLeast(1) ?: 1
+                    if (evolucion.isEmpty()) {
+                        Text("Aún no hay datos para este período.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        evolucion.forEach { punto ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(punto.fechaTexto, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp))
+                                LinearProgressIndicator(
+                                    progress = { punto.cantidad.toFloat() / maxMuestras },
+                                    modifier = Modifier.weight(1f).height(6.dp),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text("${punto.cantidad}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+
+                    Text("Individuos por centro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    val centros = vm.individuosPorCentro.take(5)
+                    val maxCentro = centros.maxOfOrNull { it.totalIndividuos }?.coerceAtLeast(1) ?: 1
+                    if (centros.isEmpty()) {
+                        Text("Aún no hay datos por centro.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        centros.forEach { item ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(item.centro, style = MaterialTheme.typography.labelSmall)
+                                    Text("${item.totalIndividuos}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { item.totalIndividuos.toFloat() / maxCentro },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // Botón para sincronizar
         AquaTrazButton(
