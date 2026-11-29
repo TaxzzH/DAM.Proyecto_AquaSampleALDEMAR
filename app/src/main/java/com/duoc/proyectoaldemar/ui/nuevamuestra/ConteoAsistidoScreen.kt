@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,10 @@ fun ConteoAsistidoScreen(
     val markerSize = 30.dp
     val markerSizePx = with(density) { markerSize.roundToPx() }
     val total = if (marcas.isNotEmpty() || hasInteracted) marcas.size else conteoInicial.coerceAtLeast(0)
+
+    LaunchedEffect(marcasIniciales) {
+        if (!hasInteracted) marcas = marcasIniciales.sortedBy { it.orden }
+    }
 
     AquaTrazScreen {
         AquaTrazHeader()
@@ -132,9 +137,11 @@ fun ConteoAsistidoScreen(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .offset {
+                                    val maxX = (imageSize.width - markerSizePx).coerceAtLeast(0)
+                                    val maxY = (imageSize.height - markerSizePx).coerceAtLeast(0)
                                     IntOffset(
-                                        (marca.xNorm * imageSize.width).toInt() - markerSizePx / 2,
-                                        (marca.yNorm * imageSize.height).toInt() - markerSizePx / 2
+                                        ((marca.xNorm * imageSize.width).toInt() - markerSizePx / 2).coerceIn(0, maxX),
+                                        ((marca.yNorm * imageSize.height).toInt() - markerSizePx / 2).coerceIn(0, maxY)
                                     )
                                 }
                                 .size(markerSize)

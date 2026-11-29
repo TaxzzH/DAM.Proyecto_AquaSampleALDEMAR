@@ -234,9 +234,12 @@ fun DetalleScreen(
                                 Box(
                                     modifier = Modifier
                                         .offset {
+                                            val markerRadius = 12.dp.roundToPx()
+                                            val maxX = (fotoSize.width - markerRadius * 2).coerceAtLeast(0)
+                                            val maxY = (fotoSize.height - markerRadius * 2).coerceAtLeast(0)
                                             IntOffset(
-                                                (marca.xNorm * fotoSize.width).toInt() - 12.dp.roundToPx(),
-                                                (marca.yNorm * fotoSize.height).toInt() - 12.dp.roundToPx()
+                                                ((marca.xNorm * fotoSize.width).toInt() - markerRadius).coerceIn(0, maxX),
+                                                ((marca.yNorm * fotoSize.height).toInt() - markerRadius).coerceIn(0, maxY)
                                             )
                                         }
                                         .size(24.dp)
