@@ -78,6 +78,7 @@ fun AddSampleScreen(
     }
 
     var pendiente by rememberSaveable { mutableStateOf<String?>(null) }
+    var mostrarConteoAsistido by rememberSaveable { mutableStateOf(false) }
     val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) vm.editar(f.copy(fotoPath = pendiente))
     }
@@ -85,7 +86,20 @@ fun AddSampleScreen(
         if (uri != null) vm.editar(f.copy(fotoPath = Fotos.copiarDesdeGaleria(context, uri).absolutePath))
     }
 
-    AquaTrazScreen {
+    val fotoParaConteo = f.fotoPath
+    if (mostrarConteoAsistido && fotoParaConteo != null) {
+        ConteoAsistidoScreen(
+            fotoPath = fotoParaConteo,
+            muestraUuid = f.uuid,
+            marcasIniciales = vm.marcas,
+            conteoInicial = f.conteo.toIntOrNull() ?: 0,
+            onGuardarConteo = { marcas, total ->
+                vm.actualizarMarcas(marcas, total)
+                mostrarConteoAsistido = false
+            },
+            onCancelar = { mostrarConteoAsistido = false }
+        )
+    } else AquaTrazScreen {
         AquaTrazHeader()
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -229,6 +243,18 @@ fun AddSampleScreen(
                             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Galería")
+                        }
+                    }
+
+                    if (f.fotoPath != null) {
+                        OutlinedButton(
+                            onClick = { mostrarConteoAsistido = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Numbers, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Contar individuos en la foto")
                         }
                     }
 
