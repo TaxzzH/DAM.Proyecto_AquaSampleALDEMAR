@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +19,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Sync
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.filled.Water
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,7 +37,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +57,11 @@ import com.duoc.proyectoaldemar.ui.componentes.AquaTrazButton
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
 import com.duoc.proyectoaldemar.ui.componentes.EstadoBadge
+import com.duoc.proyectoaldemar.ui.componentes.Selector
 import com.duoc.proyectoaldemar.ui.componentes.TarjetaMuestra
 import com.duoc.proyectoaldemar.ui.theme.EP2_ProyectoALDEMARTheme
 import com.duoc.proyectoaldemar.viewmodel.ResumenViewModel
+import com.duoc.proyectoaldemar.viewmodel.RangoFecha
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -65,6 +76,7 @@ fun HistoryScreen(
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
 
     AquaTrazScreen {
         AquaTrazHeader()
@@ -87,8 +99,13 @@ fun HistoryScreen(
                 )
             }
 
-            OutlinedButton(
-                onClick = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { mostrarFiltros = !mostrarFiltros }, shape = RoundedCornerShape(10.dp)) {
+                    Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Filtros", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = {
                     val resumenTexto = StringBuilder().apply {
                         append("📊 *REPORTE ALDEMAR SpA - AquaTraz*\n")
                         append("Total Muestras: ${lista.size}\n")
@@ -103,10 +120,86 @@ fun HistoryScreen(
                     }
                 },
                 shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Copiar", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (mostrarFiltros) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Copiar", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.FilterList, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Filtros de análisis", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    if (vm.hayFiltrosActivos) {
+                        OutlinedButton(onClick = { vm.limpiarFiltros() }) {
+                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Limpiar")
+                        }
+                    }
+                }
+
+                Selector(
+                    etiqueta = "Centro de cultivo",
+                    valor = if (vm.centroSeleccionado == "Todos") "Todos los centros" else vm.centroSeleccionado,
+                    opciones = vm.centrosDisponibles,
+                    error = null,
+                    onElegir = { vm.cambiarCentro(it) }
+                )
+
+                Text("Período", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RangoFecha.entries.forEach { rango ->
+                        FilterChip(
+                            selected = vm.rangoFechaSeleccionado == rango,
+                            onClick = { vm.cambiarRangoFecha(rango) },
+                            label = { Text(rango.etiqueta) }
+                        )
+                    }
+                }
+
+                Text("Estado de revisión", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = vm.estadoSeleccionado == null,
+                        onClick = { vm.cambiarEstado(null) },
+                        label = { Text("Todos") }
+                    )
+                    Estado.entries.forEach { estado ->
+                        FilterChip(
+                            selected = vm.estadoSeleccionado == estado,
+                            onClick = { vm.cambiarEstado(estado) },
+                            label = { Text(estado.etiqueta) }
+                        )
+                    }
+                }
+            }
             }
         }
 

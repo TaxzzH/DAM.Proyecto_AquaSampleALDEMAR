@@ -89,12 +89,12 @@ fun LoginScreen(
 
                 // Campo de Código de Usuario
                 AquaTrazTextField(
-                    value = vm.codigo,
-                    onValueChange = { vm.codigo = it },
-                    label = "Código de Usuario",
-                    placeholder = "OP-01, SUP-01, AN-01",
+                    value = vm.correo,
+                    onValueChange = { vm.correo = it },
+                    label = if (vm.esModoDemo) "Código de Usuario" else "Correo Electrónico",
+                    placeholder = if (vm.esModoDemo) "OP-01, SUP-01, AN-01" else "ejemplo@duoc.cl",
                     icono = Icons.Default.Badge,
-                    onClear = { vm.codigo = "" }
+                    onClear = { vm.correo = "" }
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -134,14 +134,20 @@ fun LoginScreen(
 
                 // Botón de Ingreso
                 AquaTrazButton(
-                    text = "Iniciar Sesión",
+                    text = if (vm.cargando) "Iniciando sesión..." else if (vm.esModoDemo) "Ingresar (Modo Demo)" else "Ingresar con InsForge",
                     icono = Icons.AutoMirrored.Filled.Login,
+                    enabled = !vm.cargando,
                     onClick = {
-                        if (vm.ingresar()) {
-                            onSuccess()
-                        }
+                        vm.ingresar(onSuccess = onSuccess)
                     }
                 )
+
+                androidx.compose.material3.TextButton(
+                    onClick = { vm.esModoDemo = !vm.esModoDemo },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(if (vm.esModoDemo) "← Volver a Login con InsForge" else "Usar Modo Demo local (sin conexión)")
+                }
             }
         }
 
@@ -173,27 +179,30 @@ fun LoginScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     FilterChip(
-                        selected = vm.codigo == "OP-01",
+                    selected = vm.correo == "OP-01",
                         onClick = {
-                            vm.codigo = "OP-01"
+                            vm.correo = "OP-01"
+                            vm.esModoDemo = true
                             vm.clave = "1234"
                         },
                         label = { Text("OP-01 (Operador)") },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                     FilterChip(
-                        selected = vm.codigo == "SUP-01",
+                    selected = vm.correo == "SUP-01",
                         onClick = {
-                            vm.codigo = "SUP-01"
+                            vm.correo = "SUP-01"
+                            vm.esModoDemo = true
                             vm.clave = "1234"
                         },
                         label = { Text("SUP-01 (Supervisor)") },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                     FilterChip(
-                        selected = vm.codigo == "AN-01",
+                    selected = vm.correo == "AN-01",
                         onClick = {
-                            vm.codigo = "AN-01"
+                            vm.correo = "AN-01"
+                            vm.esModoDemo = true
                             vm.clave = "1234"
                         },
                         label = { Text("AN-01 (Analista)") },

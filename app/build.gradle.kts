@@ -44,6 +44,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
+    // Insforge
+    implementation("dev.insforge:insforge-kotlin:0.1.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
     // Icons & Lifecycle
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -56,12 +60,20 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // WorkManager (Sincronización en segundo plano)
+    implementation(libs.androidx.work.runtime.ktx)
+
     // Retrofit (Sincronización API)
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
 
     // Coil (Carga de fotografías)
     implementation(libs.coil.compose)
+
+    // CameraX (Captura de fotografías integrada)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     // Pruebas
     testImplementation(libs.junit)

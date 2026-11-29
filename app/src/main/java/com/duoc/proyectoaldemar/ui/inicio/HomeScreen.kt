@@ -61,6 +61,7 @@ fun HomeScreen(
     onNueva: () -> Unit = {},
     onDetalle: (Long) -> Unit = {},
     onResumen: () -> Unit = {},
+    onGestionUsuarios: () -> Unit = {},
     onSalir: () -> Unit = {},
     onNavigateToAddSample: (() -> Unit)? = null,
     onNavigateToHistory: (() -> Unit)? = null,
@@ -131,10 +132,17 @@ fun HomeScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = handleResumen) {
-                            Icon(Icons.Default.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Métricas")
+                        if (u.rol != Rol.EN_ESPERA) {
+                            TextButton(onClick = handleResumen) {
+                                Icon(Icons.Default.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Métricas")
+                            }
+                        }
+                        if (u.rol == Rol.ADMINISTRADOR_ACADEMICO) {
+                            TextButton(onClick = onGestionUsuarios) {
+                                Text("Usuarios")
+                            }
                         }
                         IconButton(onClick = onSalir) {
                             Icon(
@@ -148,6 +156,37 @@ fun HomeScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
+
+        if (usuario?.rol == Rol.EN_ESPERA) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Cuenta en espera de activación",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Tu cuenta está registrada, pero aún no tiene un rol operativo asignado. Contacta a un Administrador Académico para solicitar la activación.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        } else {
+            if (usuario?.rol == Rol.ADMINISTRADOR_ACADEMICO) {
+                AquaTrazButton(
+                    text = "Gestión de Roles de Usuarios",
+                    onClick = onGestionUsuarios
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
         // Búsqueda interactiva
         AquaTrazTextField(
@@ -289,6 +328,7 @@ fun HomeScreen(
                     TarjetaMuestra(m = m, onClick = { onDetalle(m.id) })
                 }
             }
+        }
         }
     }
 }
