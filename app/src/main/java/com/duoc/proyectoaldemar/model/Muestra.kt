@@ -35,11 +35,16 @@ data class Muestra(
     val tramoCm: Int,
     val operador: String,
     val conteo: Int,
+    val conteoManual: Int = 0,
+    val conteoAsistido: Int = 0,
     val calibreMm: Double? = null,
     val fotoPath: String? = null,
+    val fotoLocalPath: String? = null,
+    val fotoUrlRemota: String? = null,
     val observaciones: String = "",
     val estado: Estado = Estado.BORRADOR,
     val comentarioSupervisor: String = "",
     val sincronizada: Boolean = false,
-    val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE
+    val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
+    val propietarioInsforgeId: String? = null
 )

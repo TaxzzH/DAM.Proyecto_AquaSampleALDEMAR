@@ -1,5 +1,7 @@
 package com.duoc.proyectoaldemar.ui.nuevamuestra
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.duoc.proyectoaldemar.model.DatosDemo
@@ -77,24 +81,44 @@ fun AddSampleScreen(
         if (vm.guardado) handleVolver()
     }
 
-    var pendiente by rememberSaveable { mutableStateOf<String?>(null) }
+    var mostrarCameraX by rememberSaveable { mutableStateOf(false) }
+    var denegoPermisoCamara by rememberSaveable { mutableStateOf(false) }
     var mostrarConteoAsistido by rememberSaveable { mutableStateOf(false) }
-    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) vm.editar(f.copy(fotoPath = pendiente))
-    }
-    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.editar(f.copy(fotoPath = Fotos.copiarDesdeGaleria(context, uri).absolutePath))
+
+    val launcherPermisoCamara = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            mostrarCameraX = true
+            denegoPermisoCamara = false
+        } else {
+            denegoPermisoCamara = true
+        }
     }
 
-    val fotoParaConteo = f.fotoPath
-    if (mostrarConteoAsistido && fotoParaConteo != null) {
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.importarFotoDeGaleria(uri)
+    }
+
+    // Las fotos de formularios descartados se conservan hasta definir un ciclo seguro de temporales.
+    val fotoParaConteo = Fotos.resolverFuenteFoto(f.fotoLocalPath, f.fotoUrlRemota, f.fotoPath)
+
+    if (mostrarCameraX) {
+        CameraCaptureScreen(
+            onFotoCapturada = { fotoPath ->
+                vm.confirmarFotoLocal(fotoPath)
+                mostrarCameraX = false
+            },
+            onCancelar = { mostrarCameraX = false }
+        )
+    } else if (mostrarConteoAsistido && fotoParaConteo != null) {
         ConteoAsistidoScreen(
             fotoPath = fotoParaConteo,
             muestraUuid = f.uuid,
             marcasIniciales = vm.marcas,
-            conteoInicial = f.conteo.toIntOrNull() ?: 0,
-            onGuardarConteo = { marcas, total ->
-                vm.actualizarMarcas(marcas, total)
+            conteoInicial = f.conteoAsistido.toIntOrNull() ?: 0,
+            onGuardarConteo = { marcas, nuevoConteo ->
+                vm.actualizarMarcas(marcas, nuevoConteo)
                 mostrarConteoAsistido = false
             },
             onCancelar = { mostrarConteoAsistido = false }
@@ -184,14 +208,41 @@ fun AddSampleScreen(
                     }
 
                     Campo("Tramo Medido (cm)", f.tramo, e["tramo"], teclado = KeyboardType.Number, icono = Icons.Default.Straighten) { vm.editar(f.copy(tramo = it)) }
-                    Campo("Conteo de Individuos", f.conteo, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteo = it)) }
+                    Campo("Conteo Manual", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
 
-                    Text("Botones Rápidos de Conteo:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Botones Rápidos de Conteo Manual:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.sumarConteo(-1) }, shape = RoundedCornerShape(10.dp)) { Text("-1") }
                         OutlinedButton(onClick = { vm.sumarConteo(1) }, shape = RoundedCornerShape(10.dp)) { Text("+1") }
                         OutlinedButton(onClick = { vm.sumarConteo(5) }, shape = RoundedCornerShape(10.dp)) { Text("+5") }
                         OutlinedButton(onClick = { vm.sumarConteo(10) }, shape = RoundedCornerShape(10.dp)) { Text("+10") }
+                    }
+
+                    val manualNum = f.conteoManual.toIntOrNull()
+                    val asistidoNum = f.conteoAsistido.toIntOrNull()
+                    val manualText = if (manualNum != null && manualNum in 0..5000) "$manualNum individuos" else "Entrada inválida"
+                    val asistidoText = if (asistidoNum != null && asistidoNum in 0..5000) "$asistidoNum individuos" else "Entrada inválida"
+                    val totalDisplay = if (manualNum != null && manualNum in 0..5000 && asistidoNum != null && asistidoNum in 0..5000) {
+                        val sum = manualNum.toLong() + asistidoNum.toLong()
+                        if (sum > 5000L) "Supera límite (5000)" else "$sum individuos"
+                    } else {
+                        "Entrada inválida"
+                    }
+                    val esError = manualNum == null || manualNum !in 0..5000 || asistidoNum == null || asistidoNum !in 0..5000 || (manualNum.toLong() + asistidoNum.toLong() > 5000L)
+
+                    Surface(
+                        color = if (esError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("Resumen de Conteo:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text("• Manual: $manualText", style = MaterialTheme.typography.bodySmall)
+                            Text("• Asistido (Marcas en foto): $asistidoText", style = MaterialTheme.typography.bodySmall)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Total General: $totalDisplay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        }
                     }
 
                     Campo("Calibre Promedio mm (opcional)", f.calibre, e["calibre"], teclado = KeyboardType.Decimal) { vm.editar(f.copy(calibre = it)) }
@@ -221,22 +272,32 @@ fun AddSampleScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
-                                val archivo = Fotos.nuevoArchivo(context)
-                                pendiente = archivo.absolutePath
-                                camara.launch(Fotos.uriPara(context, archivo))
+                                val tienePermiso = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.CAMERA
+                                ) == PackageManager.PERMISSION_GRANTED
+
+                                if (tienePermiso) {
+                                    mostrarCameraX = true
+                                    denegoPermisoCamara = false
+                                } else {
+                                    launcherPermisoCamara.launch(Manifest.permission.CAMERA)
+                                }
                             },
+                            enabled = !vm.copiandoFoto,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cámara")
+                            Text("Cámara (CameraX)")
                         }
 
                         OutlinedButton(
                             onClick = {
                                 galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
+                            enabled = !vm.copiandoFoto,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -246,22 +307,48 @@ fun AddSampleScreen(
                         }
                     }
 
-                    if (f.fotoPath != null) {
+                    if (vm.copiandoFoto) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = "Cargando fotografía...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    vm.errorFotoCarga?.let { mensajeError ->
+                        Text(
+                            text = mensajeError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (denegoPermisoCamara) {
+                        Text(
+                            text = "⚠️ Permiso de cámara denegado. Puedes habilitarlo en los ajustes o seleccionar una foto desde Galería.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    if (fotoParaConteo != null) {
                         OutlinedButton(
                             onClick = { mostrarConteoAsistido = true },
+                            enabled = !vm.copiandoFoto,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Numbers, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Contar individuos en la foto")
+                            Text("Contar individuos en la foto (${f.conteoAsistido} marcados)")
                         }
                     }
 
-                    f.fotoPath?.let { fotoPath ->
+                    fotoParaConteo?.let { fotoPath ->
                         Box(modifier = Modifier.fillMaxWidth()) {
                             AsyncImage(
-                                model = File(fotoPath),
+                                model = Fotos.cargarModeloFoto(fotoPath),
                                 contentDescription = "Foto de la muestra",
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -270,7 +357,8 @@ fun AddSampleScreen(
                                 contentScale = ContentScale.Crop
                             )
                             IconButton(
-                                onClick = { vm.editar(f.copy(fotoPath = null)) },
+                                onClick = { vm.eliminarFoto() },
+                                enabled = !vm.copiandoFoto,
                                 modifier = Modifier.align(Alignment.TopEnd)
                             ) {
                                 Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), shape = RoundedCornerShape(20.dp)) {
@@ -306,7 +394,10 @@ fun AddSampleScreen(
             }
 
             OutlinedButton(
-                onClick = handleVolver,
+                onClick = {
+                    vm.cancelarImportacionFoto()
+                    handleVolver()
+                },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()

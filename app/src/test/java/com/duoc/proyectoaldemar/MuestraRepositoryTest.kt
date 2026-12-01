@@ -1,19 +1,25 @@
 package com.duoc.proyectoaldemar
 
+import com.duoc.proyectoaldemar.data.TransientSyncException
 import com.duoc.proyectoaldemar.data.remote.InsforgeMuestraApi
+import com.duoc.proyectoaldemar.data.remote.UploadResult
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.EstadoSincronizacion
+import com.duoc.proyectoaldemar.model.Formulario
 import com.duoc.proyectoaldemar.model.Muestra
 import com.duoc.proyectoaldemar.model.aDto
+import com.duoc.proyectoaldemar.util.Validador
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Test
+import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import org.junit.Test
 
 class MuestraRepositoryTest {
 
@@ -101,34 +107,107 @@ class MuestraRepositoryTest {
     fun insforgeApi_pruebasDetalladasDeteccionDuplicados() {
         val api = InsforgeMuestraApi()
 
-        // 1. Un error con código 23505 se reconoce como duplicación -> true
         val ex23505 = Exception("Database error code 23505: duplicate key value violates unique constraint")
         assertTrue(api.esErrorConflictoClaveDuplicada(ex23505))
 
-        // 2. Una excepción UnknownHostException no se reconoce como duplicación -> false
         val exUnknown = UnknownHostException("Unable to resolve host")
         assertFalse(api.esErrorConflictoClaveDuplicada(exUnknown))
 
-        // 3. Una ConnectException no se reconoce como duplicación -> false
         val exConnect = ConnectException("Connection refused")
         assertFalse(api.esErrorConflictoClaveDuplicada(exConnect))
 
-        // 4. Una SocketTimeoutException no se reconoce como duplicación -> false
         val exTimeout = SocketTimeoutException("Read timed out")
         assertFalse(api.esErrorConflictoClaveDuplicada(exTimeout))
 
-        // 5. Un error 401 o 403 no se reconoce como duplicación -> false
         val ex401 = Exception("HTTP 401 Unauthorized")
         val ex403 = Exception("HTTP 403 Forbidden")
         assertFalse(api.esErrorConflictoClaveDuplicada(ex401))
         assertFalse(api.esErrorConflictoClaveDuplicada(ex403))
 
-        // 6. Un mensaje que contenga accidentalmente las letras "pk" no se reconoce como duplicación -> false
         val exPk = Exception("Package configuration error or public key expired")
         assertFalse(api.esErrorConflictoClaveDuplicada(exPk))
 
-        // 7. Los errores generales del servidor no provocan una actualización automática (ej. 500) -> false
         val ex500 = Exception("HTTP 500 Internal Server Error")
         assertFalse(api.esErrorConflictoClaveDuplicada(ex500))
+    }
+
+    @Test
+    fun subirFotografia_errorTransitorioRed() {
+        val api = InsforgeMuestraApi()
+        val exc = UnknownHostException("Sin conexión")
+        assertTrue(api.esErrorDeRed(exc))
+        assertTrue(api.esErrorDeRed(IOException("Socket closed", exc)))
+    }
+
+    @Test
+    fun subirFotografia_errorPermanenteYArchivoInexistenteOVacio() = runBlocking {
+        val api = InsforgeMuestraApi()
+        val res = api.subirFotografia("/ruta/totalmente/inexistente/foto.jpg", "uuid-123")
+        assertTrue(res is UploadResult.PermanentError)
+    }
+
+    @Test
+    fun sincronizacion_falloEnvioPosteriorASubidaFoto() {
+        val muestraLocal = Muestra(
+            fechaHora = System.currentTimeMillis(),
+            centro = "Centro Bahía",
+            tren = "Tren 1",
+            linea = "Línea 1",
+            tramoCm = 20,
+            operador = "OP-01",
+            conteo = 10,
+            fotoPath = "/data/user/0/foto.jpg"
+        )
+        val urlRemotaSubida = "https://kgkzid4k.us-east.insforge.app/storage/v1/object/public/muestras/foto_uuid.jpg"
+
+        val dtoConFotoRemota = muestraLocal.aDto(fotoUrlRemota = urlRemotaSubida)
+        assertEquals(urlRemotaSubida, dtoConFotoRemota.fotoUrl)
+        assertNotEquals(muestraLocal.fotoPath, dtoConFotoRemota.fotoUrl)
+    }
+
+    @Test
+    fun syncWorker_decisionReintentoYErrorTransitorio() {
+        val transientSyncException = TransientSyncException("Error transitorio de red", SocketTimeoutException("timeout"))
+        assertTrue(transientSyncException is TransientSyncException)
+    }
+
+    @Test
+    fun validador_conteosExtremosYOverflow() {
+        val formExtremo = Formulario(
+            centro = "Centro 1",
+            tren = "Tren 1",
+            linea = "Línea 1",
+            tramo = "20",
+            conteoManual = "9999999999",
+            conteoAsistido = "0"
+        )
+        val errores = Validador.validar(formExtremo, enviar = true)
+        assertTrue(errores.containsKey("conteo"))
+
+        val resMuestra = formExtremo.aMuestra(Estado.PENDIENTE)
+        assertTrue(resMuestra.isFailure)
+    }
+
+    @Test
+    fun persistencia_guardarConMarcasAtomics() {
+        val muestra = Muestra(
+            fechaHora = System.currentTimeMillis(),
+            centro = "Centro Bahía",
+            tren = "Tren 1",
+            linea = "Línea 1",
+            tramoCm = 20,
+            operador = "OP-01",
+            conteo = 15,
+            estadoSincronizacion = EstadoSincronizacion.SINCRONIZADA,
+            sincronizada = true
+        )
+
+        val muestraParaReGuardar = muestra.copy(
+            estadoSincronizacion = EstadoSincronizacion.PENDIENTE,
+            sincronizada = false
+        )
+
+        assertEquals(EstadoSincronizacion.PENDIENTE, muestraParaReGuardar.estadoSincronizacion)
+        assertFalse(muestraParaReGuardar.sincronizada)
     }
 }

@@ -17,6 +17,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.navArgument
 import com.duoc.proyectoaldemar.model.Rol
 import com.duoc.proyectoaldemar.model.Sesion
@@ -28,11 +29,13 @@ import com.duoc.proyectoaldemar.ui.navigation.BottomNavItem
 import com.duoc.proyectoaldemar.ui.navigation.Screen
 import com.duoc.proyectoaldemar.ui.nuevamuestra.AddSampleScreen
 import com.duoc.proyectoaldemar.ui.resumen.HistoryScreen
+import com.duoc.proyectoaldemar.viewmodel.AuthViewModel
 
 /** Rutas principales con navegación unificada y barra inferior (NavigationBar). */
 @Composable
 fun AppNavigation() {
     val nav = rememberNavController()
+    val authViewModel: AuthViewModel = viewModel()
     val argId = listOf(navArgument("id") { type = NavType.LongType })
 
     val navBackStackEntry by nav.currentBackStackEntryAsState()
@@ -104,8 +107,10 @@ fun AppNavigation() {
                     onResumen = { nav.navigate(Screen.History.route) },
                     onGestionUsuarios = { nav.navigate(Screen.AdminUsers.route) },
                     onSalir = {
-                        Sesion.usuario = null
-                        nav.navigate(Screen.Login.route) { popUpTo(0) }
+                        authViewModel.cerrarSesion {
+                            Sesion.usuario = null
+                            nav.navigate(Screen.Login.route) { popUpTo(0) }
+                        }
                     }
                 )
             }

@@ -1,11 +1,14 @@
 package com.duoc.proyectoaldemar.viewmodel
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SyncOwnership
+import com.duoc.proyectoaldemar.data.worker.SyncWorker
 import com.duoc.proyectoaldemar.demo.DemoUsuarios
 import com.duoc.proyectoaldemar.model.Rol
 import com.duoc.proyectoaldemar.model.Sesion
@@ -13,16 +16,19 @@ import com.duoc.proyectoaldemar.model.Usuario
 import dev.insforge.auth.auth
 import dev.insforge.database.database
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 
-class AuthViewModel : ViewModel() {
+class AuthViewModel(application: Application) : AndroidViewModel(application) {
     var correo by mutableStateOf("")
     var clave by mutableStateOf("")
     var cargando by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+    var cerrandoSesion by mutableStateOf(false)
         private set
 
     // Permite alternar a modo demo si no hay conexión o para pruebas locales
@@ -53,9 +59,19 @@ class AuthViewModel : ViewModel() {
         if (esModoDemo) {
             val usuarioDemo = DemoUsuarios.autenticar(entrada, clave)
             if (usuarioDemo != null) {
-                Sesion.usuario = usuarioDemo
-                error = null
-                onSuccess()
+                viewModelScope.launch {
+                    try {
+                        InsforgeProvider.authStateMutex.withLock {
+                            InsforgeProvider.client.auth.signOut()
+                            SyncWorker.cancelarSincronizacion(getApplication())
+                            Sesion.usuario = usuarioDemo
+                        }
+                        error = null
+                        onSuccess()
+                    } catch (e: Exception) {
+                        error = e.localizedMessage ?: "No se pudo cerrar la sesión anterior."
+                    }
+                }
             } else {
                 error = "Usuario o clave demo incorrectos (ej. ADM-01, OP-01, SUP-01, ESP-01 / 1234)"
             }
@@ -67,10 +83,12 @@ class AuthViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val respuesta = InsforgeProvider.client.auth.signIn(
-                    email = entrada,
-                    password = clave
-                )
+                val respuesta = InsforgeProvider.authStateMutex.withLock {
+                    SyncWorker.cancelarSincronizacion(getApplication())
+                    Sesion.usuario = null
+                    InsforgeProvider.client.auth.signOut()
+                    InsforgeProvider.client.auth.signIn(email = entrada, password = clave)
+                }
 
                 // 1. Intentamos leer el rol desde la tabla 'public.usuarios'
                 var rolAsignado: Rol? = null
@@ -97,16 +115,41 @@ class AuthViewModel : ViewModel() {
                     ?: entrada.substringBefore("@").replaceFirstChar { it.uppercase() }
 
                 Sesion.usuario = Usuario(
-                    codigo = "IF-${entrada.take(6).uppercase()}",
+                    codigo = SyncOwnership.operadorAutenticado(respuesta.user.id),
                     nombre = nombreMostrar,
                     clave = "",
                     rol = rolAsignado
                 )
+                SyncWorker.programarSincronizacion(getApplication())
                 onSuccess()
             } catch (e: Exception) {
                 error = e.localizedMessage ?: "No se pudo iniciar sesión en InsForge."
             } finally {
                 cargando = false
+            }
+        }
+    }
+
+    /** Cierra la sesión local persistida por InsForge antes de volver al login. */
+    fun cerrarSesion(onSuccess: () -> Unit) {
+        if (cerrandoSesion) return
+        cerrandoSesion = true
+        viewModelScope.launch {
+            try {
+                InsforgeProvider.authStateMutex.withLock {
+                    try {
+                        InsforgeProvider.client.auth.signOut()
+                    } finally {
+                        Sesion.usuario = null
+                        SyncWorker.cancelarSincronizacion(getApplication())
+                    }
+                }
+                error = null
+                onSuccess()
+            } catch (e: Exception) {
+                error = e.localizedMessage ?: "No se pudo cerrar completamente la sesión."
+            } finally {
+                cerrandoSesion = false
             }
         }
     }

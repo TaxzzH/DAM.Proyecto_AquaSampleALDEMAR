@@ -10,6 +10,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.duoc.proyectoaldemar.AquaSampleApp
+import com.duoc.proyectoaldemar.data.TransientSyncException
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,15 +29,45 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         return try {
             val repo = (applicationContext as AquaSampleApp).repo
-            repo.sincronizar()
-            Result.success()
-        } catch (_: Exception) {
-            Result.retry()
+            val resultado = repo.sincronizarWorker()
+
+            if (resultado.fallidasTransitorias > 0) {
+                Result.retry()
+            } else if (resultado.fallidasPermanentes > 0) {
+                Result.failure()
+            } else {
+                Result.success()
+            }
+        } catch (e: Exception) {
+            if (esErrorTransitorio(e)) {
+                Result.retry()
+            } else {
+                Result.failure()
+            }
         }
+    }
+
+    private fun esErrorTransitorio(t: Throwable): Boolean {
+        var current: Throwable? = t
+        while (current != null) {
+            if (current is TransientSyncException ||
+                current is UnknownHostException ||
+                current is ConnectException ||
+                current is SocketTimeoutException ||
+                current is IOException) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
     }
 
     companion object {
         const val WORK_NAME = "AquaTrazSyncWorker"
+
+        fun cancelarSincronizacion(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        }
 
         /**
          * Encola una tarea única de sincronización con restricciones de conectividad,

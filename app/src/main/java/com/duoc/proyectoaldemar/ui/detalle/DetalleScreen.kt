@@ -1,20 +1,21 @@
 package com.duoc.proyectoaldemar.ui.detalle
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,10 +25,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReportProblem
-import androidx.compose.material.icons.filled.Water
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,13 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -62,9 +59,9 @@ import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
 import com.duoc.proyectoaldemar.ui.componentes.Campo
 import com.duoc.proyectoaldemar.ui.componentes.EstadoBadge
 import com.duoc.proyectoaldemar.ui.componentes.fecha
+import com.duoc.proyectoaldemar.util.Fotos
 import com.duoc.proyectoaldemar.util.Reglas
 import com.duoc.proyectoaldemar.viewmodel.DetalleViewModel
-import java.io.File
 import java.util.Locale
 
 @Composable
@@ -184,6 +181,13 @@ fun DetalleScreen(
                         }
                     }
 
+                    val manualMostrar = if (m.conteoManual == 0 && m.conteoAsistido == 0) m.conteo else m.conteoManual
+                    Text(
+                        text = "• Desglose: Manual $manualMostrar ind | Asistido ${m.conteoAsistido} ind",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     m.calibreMm?.let {
                         Text(text = "• Calibre Promedio: $it mm", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     }
@@ -207,7 +211,7 @@ fun DetalleScreen(
             }
 
             // Fotografía
-            m.fotoPath?.let { fotoPath ->
+            Fotos.resolverFuenteFoto(m.fotoLocalPath, m.fotoUrlRemota, m.fotoPath)?.let { fotoPath ->
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -225,7 +229,7 @@ fun DetalleScreen(
                                 .onSizeChanged { fotoSize = it }
                         ) {
                             AsyncImage(
-                                model = File(fotoPath),
+                                model = Fotos.cargarModeloFoto(fotoPath),
                                 contentDescription = "Foto Muestra con marcas de conteo",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -256,9 +260,9 @@ fun DetalleScreen(
                                 }
                             }
                         }
-                        if (vm.marcas.isNotEmpty()) {
+                        if (m.conteoAsistido > 0 || vm.marcas.isNotEmpty()) {
                             Text(
-                                text = "Conteo asistido: ${vm.marcas.size} marcas",
+                                text = "Conteo asistido: ${m.conteoAsistido} ind (${vm.marcas.size} marcas en foto)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 6.dp)

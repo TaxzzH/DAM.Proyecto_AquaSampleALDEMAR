@@ -222,12 +222,13 @@ private fun TarjetaUsuarioAdmin(
     usuario: UsuarioAdminItem,
     onCambiarRol: () -> Unit
 ) {
+    val isDark = com.duoc.proyectoaldemar.ui.theme.ThemePreferences.esModoOscuroActivo()
     val colorBadge = when (usuario.rol) {
-        Rol.ADMINISTRADOR_ACADEMICO -> Color(0xFF6A1B9A) // Púrpura
-        Rol.SUPERVISOR -> Color(0xFF0077B6)             // Azul corporativo
-        Rol.ANALISTA -> Color(0xFF00897B)               // Verde azulado
-        Rol.OPERADOR -> Color(0xFF0288D1)               // Celeste
-        Rol.EN_ESPERA -> Color(0xFFE65100)              // Naranja advertencia
+        Rol.ADMINISTRADOR_ACADEMICO -> if (isDark) Color(0xFFE9D5FF) else Color(0xFF6A1B9A)
+        Rol.SUPERVISOR -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0077B6)
+        Rol.ANALISTA -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF00897B)
+        Rol.OPERADOR -> if (isDark) Color(0xFF7DD3FC) else Color(0xFF0288D1)
+        Rol.EN_ESPERA -> if (isDark) Color(0xFFFB923C) else Color(0xFFE65100)
     }
 
     Card(

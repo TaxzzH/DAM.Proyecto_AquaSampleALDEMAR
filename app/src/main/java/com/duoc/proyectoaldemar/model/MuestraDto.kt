@@ -39,18 +39,29 @@ data class MuestraDto(
     }
 }
 
-fun Muestra.aDto(fotoUrlRemota: String? = null): MuestraDto = MuestraDto(
-    id = uuid,
-    fechaHora = fechaHora,
-    centro = centro,
-    tren = tren,
-    linea = linea,
-    tramoCm = tramoCm,
-    operador = operador,
-    conteo = conteo,
-    calibreMm = calibreMm,
-    fotoUrl = fotoUrlRemota ?: fotoPath,
-    observaciones = observaciones,
-    estado = estado.name,
-    comentarioSupervisor = comentarioSupervisor
-)
+private fun String?.urlRemotaValida(): String? =
+    this?.trim()?.takeIf {
+        it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+    }
+
+fun Muestra.aDto(fotoUrlRemota: String? = null): MuestraDto {
+    val remoteUrl = fotoUrlRemota.urlRemotaValida()
+        ?: this.fotoUrlRemota.urlRemotaValida()
+        ?: this.fotoPath.urlRemotaValida()
+
+    return MuestraDto(
+        id = uuid,
+        fechaHora = fechaHora,
+        centro = centro,
+        tren = tren,
+        linea = linea,
+        tramoCm = tramoCm,
+        operador = operador,
+        conteo = conteo,
+        calibreMm = calibreMm,
+        fotoUrl = remoteUrl,
+        observaciones = observaciones,
+        estado = estado.name,
+        comentarioSupervisor = comentarioSupervisor
+    )
+}

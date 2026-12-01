@@ -73,7 +73,7 @@ fun HistoryScreen(
     vm: ResumenViewModel = viewModel()
 ) {
     val lista = vm.lista
-    val porSincronizar = lista.count { it.estado == Estado.VALIDADO && !it.sincronizada }
+    val porSincronizar = vm.porSincronizarCount
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -353,6 +353,14 @@ fun HistoryScreen(
             onClick = { vm.sincronizar() },
             enabled = !vm.cargando && porSincronizar > 0
         )
+
+        if (vm.soloLocalesCount > 0 || vm.otraCuentaCount > 0) {
+            Text(
+                text = "Solo locales (sin propietario): ${vm.soloLocalesCount} · De otra cuenta: ${vm.otraCuentaCount}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         if (vm.cargando) {
             Spacer(modifier = Modifier.height(8.dp))

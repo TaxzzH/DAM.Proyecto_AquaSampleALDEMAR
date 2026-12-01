@@ -7,10 +7,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.duoc.proyectoaldemar.AquaSampleApp
+import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SyncOwnership
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.Muestra
 import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Reglas
+import dev.insforge.auth.auth
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -62,6 +65,9 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
     var mensaje by mutableStateOf("")
         private set
 
+    var usuarioInsforgeId by mutableStateOf(InsforgeProvider.client.auth.currentSession.value?.user?.id)
+        private set
+
     val lista: List<Muestra>
         get() {
             val ahora = System.currentTimeMillis()
@@ -88,6 +94,21 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
     val totalMuestras get() = lista.size
     val totalIndividuos get() = lista.sumOf { it.conteo }
     val densidadPromedio get() = lista.map { Reglas.densidad(it.conteo, it.tramoCm) }.average().takeIf { !it.isNaN() } ?: 0.0
+    val porSincronizarCount
+        get() = todasLasMuestrasVisibles.count {
+            it.estado != Estado.BORRADOR && !it.sincronizada &&
+                SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioInsforgeId, usuarioInsforgeId)
+        }
+    val soloLocalesCount
+        get() = todasLasMuestrasVisibles.count {
+            it.estado != Estado.BORRADOR && !it.sincronizada && it.propietarioInsforgeId == null
+        }
+    val otraCuentaCount
+        get() = todasLasMuestrasVisibles.count {
+            it.estado != Estado.BORRADOR && !it.sincronizada &&
+                it.propietarioInsforgeId != null &&
+                !SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioInsforgeId, usuarioInsforgeId)
+        }
 
     val hayFiltrosActivos: Boolean
         get() = centroSeleccionado != "Todos" || estadoSeleccionado != null || rangoFechaSeleccionado != RangoFecha.TODO
@@ -144,6 +165,11 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            InsforgeProvider.client.auth.currentSession.collect { session ->
+                usuarioInsforgeId = session?.user?.id
+            }
+        }
+        viewModelScope.launch {
             repo.todas().collect { todas ->
                 val u = Sesion.usuario
                 todasLasMuestrasVisibles = if (u != null) {
@@ -170,6 +196,7 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
     fun limpiarFiltros() {
         centroSeleccionado = "Todos"
         estadoSeleccionado = null
+        estadoSeleccionado = null
         rangoFechaSeleccionado = RangoFecha.TODO
     }
 
@@ -181,10 +208,17 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             cargando = true
-            mensaje = try {
-                "Sincronizadas: ${repo.sincronizar()}"
+            try {
+                val res = repo.sincronizarDetallado()
+                mensaje = if (res.fallidasPermanentes > 0 || res.fallidasTransitorias > 0) {
+                    "Sincronizadas: ${res.exitosas}, Fallos: ${res.fallidasPermanentes + res.fallidasTransitorias}"
+                } else if (res.exitosas == 0) {
+                    "No hay muestras pendientes para sincronizar"
+                } else {
+                    "Sincronización exitosa: ${res.exitosas} muestra(s)"
+                }
             } catch (_: Exception) {
-                "No se pudo sincronizar. Revisa tu conexión."
+                mensaje = "No se pudo sincronizar. Revisa tu conexión."
             }
             cargando = false
         }

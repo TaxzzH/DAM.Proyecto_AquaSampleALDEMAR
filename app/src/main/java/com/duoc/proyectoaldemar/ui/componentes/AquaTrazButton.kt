@@ -32,13 +32,17 @@ fun AquaTrazButton(
     containerColor: Color? = null
 ) {
     val colorFinal = containerColor ?: MaterialTheme.colorScheme.primary
+    val colorTexto = if (containerColor != null) Color.White else MaterialTheme.colorScheme.onPrimary
 
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colorFinal
+            containerColor = colorFinal,
+            contentColor = colorTexto,
+            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 4.dp),
         modifier = modifier
@@ -52,7 +56,7 @@ fun AquaTrazButton(
                 Icon(
                     imageVector = it,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = colorTexto,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -61,7 +65,7 @@ fun AquaTrazButton(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = colorTexto
             )
         }
     }

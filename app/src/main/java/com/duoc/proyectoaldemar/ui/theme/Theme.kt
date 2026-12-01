@@ -1,48 +1,66 @@
 package com.duoc.proyectoaldemar.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
 private val LightColorScheme = lightColorScheme(
     primary = MainColor,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE0F7FA),
+    onPrimaryContainer = Color(0xFF003554),
     secondary = SecColor,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE0F2FE),
+    onSecondaryContainer = Color(0xFF0288D1),
     background = FondoGeneralColor,
-    surface = FondoGeneralColor,
-    onBackground = TextColor,     // "onBackground" es el color del texto sobre el fondo
-    onPrimary = Color.White       // Texto que vaya DENTRO de un botón primario
+    onBackground = TextColor,
+    surface = Color.White,
+    onSurface = TextColor,
+    surfaceVariant = Color(0xFFE2E8F0),
+    onSurfaceVariant = Color(0xFF334155),
+    error = Color(0xFFDC2626),
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF991B1B),
+    outline = Color(0xFF94A3B8)
 )
 
 private val DarkColorScheme = darkColorScheme(
     primary = DarkMainColor,
+    onPrimary = Color(0xFF003554),
+    primaryContainer = Color(0xFF004D73),
+    onPrimaryContainer = Color(0xFFE0F7FA),
     secondary = DarkSecColor,
+    onSecondary = Color(0xFF003554),
+    secondaryContainer = Color(0xFF00405C),
+    onSecondaryContainer = Color(0xFFBAE6FD),
     background = DarkFondoGeneralColor,
+    onBackground = DarkTextColor,
     surface = DarkDetallesColor,
-    onBackground = DarkTextColor, // Texto sobre fondo oscuro
-    onPrimary = Color(0xFF003554)  // Texto sobre el botón principal en modo oscuro
+    onSurface = DarkTextColor,
+    surfaceVariant = Color(0xFF334155),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF7F1D1D),
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFECACA),
+    outline = Color(0xFF64748B)
 )
 
 @Composable
 fun EP2_ProyectoALDEMARTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(), // <--- 1. Pregunta al teléfono
+    darkTheme: Boolean = ThemePreferences.esModoOscuroActivo(),
     content: @Composable () -> Unit
 ) {
-    // 2. Elige la paleta según el resultado
     val colorScheme = if (darkTheme) {
         DarkColorScheme
     } else {
         LightColorScheme
     }
 
-    // 3. Provee la paleta elegida a TODA la app
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,

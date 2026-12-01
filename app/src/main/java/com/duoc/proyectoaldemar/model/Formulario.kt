@@ -12,49 +12,102 @@ data class Formulario(
     val tren: String = "",
     val linea: String = "",
     val tramo: String = "20",
-    val conteo: String = "0",
+    val conteoManual: String = "0",
+    val conteoAsistido: String = "0",
     val calibre: String = "",
     val observaciones: String = "",
     val fotoPath: String? = null,
+    val fotoLocalPath: String? = null,
+    val fotoUrlRemota: String? = null,
     val estado: Estado = Estado.BORRADOR,
     val comentarioSupervisor: String = "",
-    val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE
+    val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
+    val propietarioInsforgeId: String? = null
 ) {
-    fun aMuestra(estado: Estado) = Muestra(
-        id = id,
-        uuid = uuid.ifBlank { UUID.randomUUID().toString() },
-        fechaHora = fechaHora,
-        centro = centro,
-        tren = tren,
-        linea = linea,
-        tramoCm = tramo.toIntOrNull() ?: 20,
-        operador = operador,
-        conteo = conteo.toIntOrNull() ?: 0,
-        calibreMm = calibre.replace(',', '.').toDoubleOrNull(),
-        fotoPath = fotoPath,
-        observaciones = observaciones.trim(),
-        estado = estado,
-        comentarioSupervisor = comentarioSupervisor,
-        estadoSincronizacion = if (estado == Estado.BORRADOR) EstadoSincronizacion.PENDIENTE else estadoSincronizacion
-    )
+    val conteo: String
+        get() {
+            val manual = conteoManual.toLongOrNull() ?: 0L
+            val asistido = conteoAsistido.toLongOrNull() ?: 0L
+            val total = manual + asistido
+            return total.toString()
+        }
+
+    fun aMuestra(estado: Estado): Result<Muestra> {
+        val manual = conteoManual.toIntOrNull()
+        val asistido = conteoAsistido.toIntOrNull()
+
+        if (manual == null) {
+            return Result.failure(IllegalArgumentException("Conteo manual no numérico: '$conteoManual'"))
+        }
+        if (asistido == null) {
+            return Result.failure(IllegalArgumentException("Conteo asistido no numérico: '$conteoAsistido'"))
+        }
+        if (manual !in 0..5000) {
+            return Result.failure(IllegalArgumentException("Conteo manual fuera de rango (0-5000): $manual"))
+        }
+        if (asistido !in 0..5000) {
+            return Result.failure(IllegalArgumentException("Conteo asistido fuera de rango (0-5000): $asistido"))
+        }
+
+        val totalLong = manual.toLong() + asistido.toLong()
+        if (totalLong > 5000L) {
+            return Result.failure(IllegalArgumentException("El conteo total no puede superar 5000: $totalLong"))
+        }
+
+        val muestra = Muestra(
+            id = id,
+            uuid = uuid.ifBlank { UUID.randomUUID().toString() },
+            fechaHora = fechaHora,
+            centro = centro,
+            tren = tren,
+            linea = linea,
+            tramoCm = tramo.toIntOrNull() ?: 20,
+            operador = operador,
+            conteo = totalLong.toInt(),
+            conteoManual = manual,
+            conteoAsistido = asistido,
+            calibreMm = calibre.replace(',', '.').toDoubleOrNull(),
+            fotoPath = fotoPath,
+            fotoLocalPath = fotoLocalPath ?: fotoPath?.takeUnless { it.startsWith("http://", true) || it.startsWith("https://", true) },
+            fotoUrlRemota = fotoUrlRemota ?: fotoPath?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) },
+            observaciones = observaciones.trim(),
+            estado = estado,
+            comentarioSupervisor = comentarioSupervisor,
+            propietarioInsforgeId = propietarioInsforgeId,
+            sincronizada = false,
+            estadoSincronizacion = EstadoSincronizacion.PENDIENTE
+        )
+        return Result.success(muestra)
+    }
 
     companion object {
-        fun desde(m: Muestra) = Formulario(
-            id = m.id,
-            uuid = m.uuid,
-            fechaHora = m.fechaHora,
-            operador = m.operador,
-            centro = m.centro,
-            tren = m.tren,
-            linea = m.linea,
-            tramo = m.tramoCm.toString(),
-            conteo = m.conteo.toString(),
-            calibre = m.calibreMm?.toString() ?: "",
-            observaciones = m.observaciones,
-            fotoPath = m.fotoPath,
-            estado = m.estado,
-            comentarioSupervisor = m.comentarioSupervisor,
-            estadoSincronizacion = m.estadoSincronizacion
-        )
+        fun desde(m: Muestra): Formulario {
+            val manualStr = if (m.conteoManual == 0 && m.conteoAsistido == 0) {
+                m.conteo.toString()
+            } else {
+                m.conteoManual.toString()
+            }
+            return Formulario(
+                id = m.id,
+                uuid = m.uuid,
+                fechaHora = m.fechaHora,
+                operador = m.operador,
+                centro = m.centro,
+                tren = m.tren,
+                linea = m.linea,
+                tramo = m.tramoCm.toString(),
+                conteoManual = manualStr,
+                conteoAsistido = m.conteoAsistido.toString(),
+                calibre = m.calibreMm?.toString() ?: "",
+                observaciones = m.observaciones,
+                fotoPath = m.fotoPath,
+                fotoLocalPath = m.fotoLocalPath ?: m.fotoPath?.takeUnless { it.startsWith("http://", true) || it.startsWith("https://", true) },
+                fotoUrlRemota = m.fotoUrlRemota ?: m.fotoPath?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) },
+                estado = m.estado,
+                comentarioSupervisor = m.comentarioSupervisor,
+                estadoSincronizacion = m.estadoSincronizacion,
+                propietarioInsforgeId = m.propietarioInsforgeId
+            )
+        }
     }
 }

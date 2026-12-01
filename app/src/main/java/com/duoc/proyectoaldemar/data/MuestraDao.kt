@@ -19,9 +19,19 @@ interface MuestraDao {
     @Query("SELECT * FROM muestras WHERE id = :id")
     suspend fun obtener(id: Long): Muestra?
 
-    /** Devuelve las muestras que no son borrador y faltan por sincronizar exitosamente. */
-    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion != 'SINCRONIZADA'")
-    suspend fun porSincronizar(): List<Muestra>
+    @Query("SELECT EXISTS(SELECT 1 FROM muestras WHERE fotoLocalPath = :path OR fotoPath = :path)")
+    suspend fun fotoLocalReferenciada(path: String): Boolean
+
+    /** Devuelve las muestras para reintentos automáticos del Worker (excluye ERROR y SINCRONIZADA). */
+    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion IN ('PENDIENTE', 'EN_PROCESO') AND propietarioInsforgeId = :propietarioInsforgeId")
+    suspend fun porSincronizarParaWorker(propietarioInsforgeId: String): List<Muestra>
+
+    /** Devuelve las muestras para sincronización manual (incluye PENDIENTE, EN_PROCESO y ERROR). */
+    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion != 'SINCRONIZADA' AND propietarioInsforgeId = :propietarioInsforgeId")
+    suspend fun porSincronizarTodo(propietarioInsforgeId: String): List<Muestra>
+
+    @Query("UPDATE muestras SET estadoSincronizacion = 'PENDIENTE', sincronizada = 0 WHERE estadoSincronizacion = 'ERROR' AND estado != 'BORRADOR' AND propietarioInsforgeId = :propietarioInsforgeId")
+    suspend fun rearmarErroresParaReintentoManual(propietarioInsforgeId: String)
 
     @Query("UPDATE muestras SET estadoSincronizacion = :estadoSinc, sincronizada = :sincronizada WHERE uuid = :uuid")
     suspend fun actualizarEstadoSincronizacion(uuid: String, estadoSinc: EstadoSincronizacion, sincronizada: Boolean)

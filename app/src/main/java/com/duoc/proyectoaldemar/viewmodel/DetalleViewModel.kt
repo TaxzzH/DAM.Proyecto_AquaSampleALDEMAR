@@ -47,7 +47,10 @@ class DetalleViewModel(app: Application, handle: SavedStateHandle) : AndroidView
 
     private fun cambiarEstado(estado: Estado, comentario: String) {
         val m = muestra ?: return
-        viewModelScope.launch { repo.guardar(m.copy(estado = estado, comentarioSupervisor = comentario)) }
+        viewModelScope.launch {
+            repo.guardar(m.copy(estado = estado, comentarioSupervisor = comentario))
+            com.duoc.proyectoaldemar.data.worker.SyncWorker.programarSincronizacion(getApplication())
+        }
     }
 
     fun eliminar(alTerminar: () -> Unit) {

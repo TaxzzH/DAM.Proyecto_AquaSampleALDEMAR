@@ -7,12 +7,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.duoc.proyectoaldemar.model.MarcaConteo
 import com.duoc.proyectoaldemar.model.Muestra
 
-@Database(entities = [Muestra::class, MarcaConteo::class], version = 3, exportSchema = false)
+@Database(entities = [Muestra::class, MarcaConteo::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun muestraDao(): MuestraDao
     abstract fun marcaConteoDao(): MarcaConteoDao
 
     companion object {
+        fun migraciones(): Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6
+        )
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE muestras ADD COLUMN uuid TEXT NOT NULL DEFAULT ''")
@@ -37,6 +45,29 @@ abstract class AppDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_marcas_conteo_muestraUuid` ON `marcas_conteo` (`muestraUuid`)")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE muestras ADD COLUMN conteoManual INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE muestras ADD COLUMN conteoAsistido INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE muestras SET conteoManual = conteo WHERE conteoManual = 0 AND conteo > 0")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE muestras ADD COLUMN propietarioInsforgeId TEXT")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE muestras ADD COLUMN fotoLocalPath TEXT")
+                db.execSQL("ALTER TABLE muestras ADD COLUMN fotoUrlRemota TEXT")
+                db.execSQL("UPDATE muestras SET fotoUrlRemota = fotoPath WHERE lower(trim(fotoPath)) LIKE 'http://%' OR lower(trim(fotoPath)) LIKE 'https://%'")
+                db.execSQL("UPDATE muestras SET fotoLocalPath = fotoPath WHERE fotoPath IS NOT NULL AND TRIM(fotoPath) != '' AND lower(trim(fotoPath)) NOT LIKE 'http://%' AND lower(trim(fotoPath)) NOT LIKE 'https://%'")
             }
         }
     }

@@ -19,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,11 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.compose.SubcomposeAsyncImage
+import coil.compose.SubcomposeAsyncImageContent
 import com.duoc.proyectoaldemar.model.MarcaConteo
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazButton
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
+import com.duoc.proyectoaldemar.util.Fotos
+import com.duoc.proyectoaldemar.util.Validador
 import java.io.File
 
 @Composable
@@ -104,33 +110,59 @@ fun ConteoAsistidoScreen(
                         .height(360.dp)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
-                    AsyncImage(
-                        model = File(fotoPath),
+                    var isImageLoaded by remember(fotoPath) { mutableStateOf(false) }
+
+                    SubcomposeAsyncImage(
+                        model = Fotos.cargarModeloFoto(fotoPath),
                         contentDescription = "Fotografía para conteo asistido",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
-                    )
+                    ) {
+                        val state = painter.state
+                        isImageLoaded = state is AsyncImagePainter.State.Success
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .onSizeChanged { imageSize = it }
-                            .pointerInput(imageSize, marcas, muestraUuid) {
-                                detectTapGestures { tap ->
-                                    if (imageSize.width > 0 && imageSize.height > 0) {
-                                        val x = (tap.x / imageSize.width).coerceIn(0f, 1f).toDouble()
-                                        val y = (tap.y / imageSize.height).coerceIn(0f, 1f).toDouble()
-                                        hasInteracted = true
-                                        marcas = marcas + MarcaConteo(
-                                            muestraUuid = muestraUuid,
-                                            xNorm = x,
-                                            yNorm = y,
-                                            orden = (marcas.maxOfOrNull { it.orden } ?: 0) + 1
-                                        )
+                        when (state) {
+                            is AsyncImagePainter.State.Loading -> {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            is AsyncImagePainter.State.Error -> {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.ReportProblem, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                        Text("No se pudo cargar la imagen", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
                             }
-                    )
+                            else -> {
+                                SubcomposeAsyncImageContent()
+                            }
+                        }
+                    }
+
+                    if (isImageLoaded) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { imageSize = it }
+                                .pointerInput(imageSize, marcas, muestraUuid) {
+                                    detectTapGestures { tap ->
+                                        if (imageSize.width > 0 && imageSize.height > 0) {
+                                            val x = (tap.x / imageSize.width).coerceIn(0f, 1f).toDouble()
+                                            val y = (tap.y / imageSize.height).coerceIn(0f, 1f).toDouble()
+                                            hasInteracted = true
+                                            marcas = marcas + MarcaConteo(
+                                                muestraUuid = muestraUuid,
+                                                xNorm = x,
+                                                yNorm = y,
+                                                orden = (marcas.maxOfOrNull { it.orden } ?: 0) + 1
+                                            )
+                                        }
+                                    }
+                                }
+                        )
+                    }
 
                     marcas.forEach { marca ->
                         Box(
