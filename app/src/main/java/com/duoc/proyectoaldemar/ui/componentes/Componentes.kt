@@ -88,7 +88,8 @@ fun Estado.icono(): ImageVector = when (this) {
 @Composable
 fun EstadoBadge(
     estado: Estado,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    soloIcono: Boolean = false
 ) {
     val colorEstado = estado.color()
     Surface(
@@ -96,23 +97,37 @@ fun EstadoBadge(
         shape = CircleShape,
         modifier = modifier
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        ) {
-            Icon(
-                imageVector = estado.icono(),
-                contentDescription = estado.etiqueta,
-                tint = colorEstado,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = estado.etiqueta,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = colorEstado
-            )
+        if (soloIcono) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(7.dp)
+            ) {
+                Icon(
+                    imageVector = estado.icono(),
+                    contentDescription = estado.etiqueta,
+                    tint = colorEstado,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = estado.icono(),
+                    contentDescription = estado.etiqueta,
+                    tint = colorEstado,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = estado.etiqueta,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colorEstado
+                )
+            }
         }
     }
 }
@@ -268,7 +283,10 @@ fun TarjetaMuestra(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
                         contentDescription = null,
@@ -283,7 +301,8 @@ fun TarjetaMuestra(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                EstadoBadge(estado = m.estado)
+                Spacer(modifier = Modifier.width(8.dp))
+                EstadoBadge(estado = m.estado, soloIcono = true)
             }
 
             Spacer(modifier = Modifier.height(6.dp))

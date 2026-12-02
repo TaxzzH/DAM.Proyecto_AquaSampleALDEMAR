@@ -141,82 +141,16 @@ fun LoginScreen(
                         vm.ingresar(onSuccess = onSuccess)
                     }
                 )
-
-                androidx.compose.material3.TextButton(
-                    onClick = { vm.esModoDemo = !vm.esModoDemo },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Text(if (vm.esModoDemo) "← Volver a Login con InsForge" else "Usar Modo Demo local (sin conexión)")
-                }
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Tarjeta con accesos rápidos para evaluación/demo
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            ),
-            modifier = Modifier.fillMaxWidth()
+        androidx.compose.material3.TextButton(
+            onClick = { vm.esModoDemo = !vm.esModoDemo },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-            ) {
-                Text(
-                    text = "⚡ Modo Evaluación - Acceso Rápido Demo:",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    FilterChip(
-                    selected = vm.correo == "OP-01",
-                        onClick = {
-                            vm.correo = "OP-01"
-                            vm.esModoDemo = true
-                            vm.clave = "1234"
-                        },
-                        label = { Text("OP-01 (Operador)") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                    FilterChip(
-                    selected = vm.correo == "SUP-01",
-                        onClick = {
-                            vm.correo = "SUP-01"
-                            vm.esModoDemo = true
-                            vm.clave = "1234"
-                        },
-                        label = { Text("SUP-01 (Supervisor)") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                    FilterChip(
-                    selected = vm.correo == "AN-01",
-                        onClick = {
-                            vm.correo = "AN-01"
-                            vm.esModoDemo = true
-                            vm.clave = "1234"
-                        },
-                        label = { Text("AN-01 (Analista)") },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                }
-
-                Text(
-                    text = "Toca cualquiera para autorrellenar el formulario.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            Text(if (vm.esModoDemo) "← Volver a Login con InsForge" else "Usar Modo Demo local (sin conexión)")
         }
     }
 }

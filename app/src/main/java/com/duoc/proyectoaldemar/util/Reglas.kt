@@ -30,6 +30,15 @@ object Reglas {
         Rol.EN_ESPERA -> false // Usuarios en espera no tienen acceso a ver muestras
     }
 
+    /** Filtra las muestras relevantes para la pantalla Inicio según el rol del usuario. */
+    fun paraInicio(u: Usuario, visibles: List<Muestra>): List<Muestra> = when (u.rol) {
+        Rol.OPERADOR -> visibles.filter { puedeEditar(u, it) }
+        Rol.SUPERVISOR -> visibles.filter { puedeRevisar(u, it) }
+        Rol.ANALISTA -> visibles.take(5)
+        Rol.ADMINISTRADOR_ACADEMICO -> visibles.take(5)
+        Rol.EN_ESPERA -> emptyList()
+    }
+
     /** Individuos de choritos por metro de cuerda */
     fun densidad(conteo: Int, tramoCm: Int) = if (tramoCm <= 0) 0.0 else conteo * 100.0 / tramoCm
 

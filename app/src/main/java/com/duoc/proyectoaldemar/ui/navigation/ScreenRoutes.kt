@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String) {
@@ -11,6 +12,7 @@ sealed class Screen(val route: String) {
     object Home : Screen("muestras")
     object AddSample : Screen("form/0")
     object History : Screen("resumen")
+    object Marine : Screen("marino")
     object AdminUsers : Screen("admin_usuarios")
 }
 
@@ -35,5 +37,11 @@ sealed class BottomNavItem(
         route = Screen.History.route,
         title = "Historial",
         icon = Icons.AutoMirrored.Filled.List
+    )
+
+    object Marine : BottomNavItem(
+        route = Screen.Marine.route,
+        title = "Marino",
+        icon = Icons.Default.Waves
     )
 }

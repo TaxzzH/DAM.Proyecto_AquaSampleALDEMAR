@@ -1,7 +1,10 @@
 package com.duoc.proyectoaldemar.ui.resumen
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +26,10 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Water
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +42,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,12 +54,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.proyectoaldemar.model.Estado
+import com.duoc.proyectoaldemar.model.Rol
+import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazButton
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
@@ -61,11 +71,14 @@ import com.duoc.proyectoaldemar.ui.componentes.EstadoBadge
 import com.duoc.proyectoaldemar.ui.componentes.Selector
 import com.duoc.proyectoaldemar.ui.componentes.TarjetaMuestra
 import com.duoc.proyectoaldemar.ui.theme.EP2_ProyectoALDEMARTheme
+import com.duoc.proyectoaldemar.util.PdfReportGenerator
 import com.duoc.proyectoaldemar.viewmodel.ResumenViewModel
 import com.duoc.proyectoaldemar.viewmodel.RangoFecha
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryScreen(
     onVolver: () -> Unit = {},
@@ -75,361 +88,410 @@ fun HistoryScreen(
     val lista = vm.lista
     val porSincronizar = vm.porSincronizarCount
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     var mostrarGraficos by rememberSaveable { mutableStateOf(false) }
+    var pdfGenerado by remember { mutableStateOf<File?>(null) }
+    val esAnalista = Sesion.usuario?.rol == Rol.ANALISTA
 
     AquaTrazScreen {
         AquaTrazHeader()
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Resumen y Métricas",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { mostrarFiltros = !mostrarFiltros }, shape = RoundedCornerShape(10.dp)) {
-                    Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text("Filtros", style = MaterialTheme.typography.labelMedium)
-                }
-                OutlinedButton(
-                    onClick = {
-                    val resumenTexto = StringBuilder().apply {
-                        append("📊 *REPORTE ALDEMAR SpA - AquaTraz*\n")
-                        append("Total Muestras: ${lista.size}\n")
-                        append("Total Individuos: ${lista.sumOf { it.conteo }}\n")
-                        append("Densidad Promedio: ${"%.1f".format(Locale.US, vm.densidadPromedio)} ind/m\n")
-                        append("Pendientes de Sincronización: $porSincronizar\n")
-                    }.toString()
-
-                    clipboardManager.setText(AnnotatedString(resumenTexto))
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Reporte copiado al portapapeles")
-                    }
-                },
-                shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copiar", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-
-        if (mostrarFiltros) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.FilterList, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Filtros de análisis", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    }
-                    if (vm.hayFiltrosActivos) {
-                        OutlinedButton(onClick = { vm.limpiarFiltros() }) {
-                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Limpiar")
-                        }
-                    }
-                }
-
-                Selector(
-                    etiqueta = "Centro de cultivo",
-                    valor = if (vm.centroSeleccionado == "Todos") "Todos los centros" else vm.centroSeleccionado,
-                    opciones = vm.centrosDisponibles,
-                    error = null,
-                    onElegir = { vm.cambiarCentro(it) }
-                )
-
-                Text("Período", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    RangoFecha.entries.forEach { rango ->
-                        FilterChip(
-                            selected = vm.rangoFechaSeleccionado == rango,
-                            onClick = { vm.cambiarRangoFecha(rango) },
-                            label = { Text(rango.etiqueta) }
-                        )
-                    }
-                }
-
-                Text("Estado de revisión", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = vm.estadoSeleccionado == null,
-                        onClick = { vm.cambiarEstado(null) },
-                        label = { Text("Todos") }
-                    )
-                    Estado.entries.forEach { estado ->
-                        FilterChip(
-                            selected = vm.estadoSeleccionado == estado,
-                            onClick = { vm.cambiarEstado(estado) },
-                            label = { Text(estado.etiqueta) }
-                        )
-                    }
-                }
-            }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Grid de KPIs
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                KpiCard(
-                    titulo = "Total Muestras",
-                    valor = "${lista.size}",
-                    icono = Icons.Default.Numbers,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCard(
-                    titulo = "Individuos",
-                    valor = "${lista.sumOf { it.conteo }}",
-                    icono = Icons.Default.Water,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                KpiCard(
-                    titulo = "Densidad Promedio",
-                    valor = "${"%.1f".format(Locale.US, vm.densidadPromedio)} ind/m",
-                    icono = Icons.Default.Functions,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCard(
-                    titulo = "Por Sincronizar",
-                    valor = "$porSincronizar",
-                    icono = if (porSincronizar == 0) Icons.Default.CloudDone else Icons.Default.Sync,
-                    destacado = porSincronizar > 0,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Desglose por estado
-        Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = "Desglose por Estado:",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Estado.entries.forEach { e ->
-                        val count = lista.count { it.estado == e }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            EstadoBadge(estado = e)
-                            Text(
-                                text = "$count",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedButton(
-            onClick = { mostrarGraficos = !mostrarGraficos },
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (mostrarGraficos) "Ocultar gráficos" else "Ver gráficos de análisis")
-        }
-
-        if (mostrarGraficos) {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            item {
                 Column(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Evolución de muestras", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    val evolucion = vm.evolucionTemporal.takeLast(7)
-                    val maxMuestras = evolucion.maxOfOrNull { it.cantidad }?.coerceAtLeast(1) ?: 1
-                    if (evolucion.isEmpty()) {
-                        Text("Aún no hay datos para este período.", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        evolucion.forEach { punto ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(punto.fechaTexto, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp))
-                                LinearProgressIndicator(
-                                    progress = { punto.cantidad.toFloat() / maxMuestras },
-                                    modifier = Modifier.weight(1f).height(6.dp),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text("${punto.cantidad}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Resumen y Métricas",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
-                    Text("Individuos por centro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    val centros = vm.individuosPorCentro.take(5)
-                    val maxCentro = centros.maxOfOrNull { it.totalIndividuos }?.coerceAtLeast(1) ?: 1
-                    if (centros.isEmpty()) {
-                        Text("Aún no hay datos por centro.", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        centros.forEach { item ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(item.centro, style = MaterialTheme.typography.labelSmall)
-                                    Text("${item.totalIndividuos}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { mostrarFiltros = !mostrarFiltros },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Filtros", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val resumenTexto = StringBuilder().apply {
+                                    append("📊 *REPORTE ALDEMAR SpA - AquaTraz*\n")
+                                    append("Total Muestras: ${lista.size}\n")
+                                    append("Total Individuos: ${lista.sumOf { it.conteo }}\n")
+                                    append("Densidad Promedio: ${"%.1f".format(Locale.US, vm.densidadPromedio)} ind/m\n")
+                                    append("Pendientes de Sincronización: $porSincronizar\n")
+                                }.toString()
+
+                                clipboardManager.setText(AnnotatedString(resumenTexto))
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Reporte copiado al portapapeles")
                                 }
-                                LinearProgressIndicator(
-                                    progress = { item.totalIndividuos.toFloat() / maxCentro },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Copiar", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (esAnalista) {
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        val archivo = PdfReportGenerator.generarReporteMuestras(
+                                            context = context,
+                                            muestras = lista,
+                                            filtroCentro = vm.centroSeleccionado,
+                                            filtroPeriodo = vm.rangoFechaSeleccionado.etiqueta,
+                                            filtroEstado = vm.estadoSeleccionado?.etiqueta ?: "Todos",
+                                            densidadPromedio = vm.densidadPromedio
+                                        )
+                                        pdfGenerado = archivo
+                                    } catch (e: Exception) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Error al generar PDF: ${e.message ?: "desconocido"}")
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Exportar PDF", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Botón para sincronizar
-        AquaTrazButton(
-            text = if (vm.cargando) "Sincronizando..." else "Sincronizar con Servidor ($porSincronizar)",
-            icono = Icons.Default.Sync,
-            onClick = { vm.sincronizar() },
-            enabled = !vm.cargando && porSincronizar > 0
-        )
+            if (mostrarFiltros) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.FilterList, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Filtros de análisis", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                }
+                                if (vm.hayFiltrosActivos) {
+                                    OutlinedButton(onClick = { vm.limpiarFiltros() }) {
+                                        Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Limpiar")
+                                    }
+                                }
+                            }
 
-        if (vm.soloLocalesCount > 0 || vm.otraCuentaCount > 0) {
-            Text(
-                text = "Solo locales (sin propietario): ${vm.soloLocalesCount} · De otra cuenta: ${vm.otraCuentaCount}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+                            Selector(
+                                etiqueta = "Centro de cultivo",
+                                valor = if (vm.centroSeleccionado == "Todos") "Todos los centros" else vm.centroSeleccionado,
+                                opciones = vm.centrosDisponibles,
+                                error = null,
+                                onElegir = { vm.cambiarCentro(it) }
+                            )
 
-        if (vm.cargando) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            Text("Período", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                RangoFecha.entries.forEach { rango ->
+                                    FilterChip(
+                                        selected = vm.rangoFechaSeleccionado == rango,
+                                        onClick = { vm.cambiarRangoFecha(rango) },
+                                        label = { Text(rango.etiqueta) }
+                                    )
+                                }
+                            }
+
+                            Text("Estado de revisión", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = vm.estadoSeleccionado == null,
+                                    onClick = { vm.cambiarEstado(null) },
+                                    label = { Text("Todos") }
+                                )
+                                Estado.entries.forEach { estado ->
+                                    FilterChip(
+                                        selected = vm.estadoSeleccionado == estado,
+                                        onClick = { vm.cambiarEstado(estado) },
+                                        label = { Text(estado.etiqueta) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        }
 
-        if (vm.mensaje.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = vm.mensaje,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(8.dp)
+            // Grid de KPIs
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        KpiCard(
+                            titulo = "Total Muestras",
+                            valor = "${lista.size}",
+                            icono = Icons.Default.Numbers,
+                            modifier = Modifier.weight(1f)
+                        )
+                        KpiCard(
+                            titulo = "Individuos",
+                            valor = "${lista.sumOf { it.conteo }}",
+                            icono = Icons.Default.Water,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        KpiCard(
+                            titulo = "Densidad Promedio",
+                            valor = "${"%.1f".format(Locale.US, vm.densidadPromedio)} ind/m",
+                            icono = Icons.Default.Functions,
+                            modifier = Modifier.weight(1f)
+                        )
+                        KpiCard(
+                            titulo = "Por Sincronizar",
+                            valor = "$porSincronizar",
+                            icono = if (porSincronizar == 0) Icons.Default.CloudDone else Icons.Default.Sync,
+                            destacado = porSincronizar > 0,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Desglose por estado
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Desglose por Estado:",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Estado.entries.forEach { e ->
+                                val count = lista.count { it.estado == e }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    EstadoBadge(estado = e)
+                                    Text(
+                                        text = "$count",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                OutlinedButton(
+                    onClick = { mostrarGraficos = !mostrarGraficos },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (mostrarGraficos) "Ocultar gráficos" else "Ver gráficos de análisis")
+                }
+            }
+
+            if (mostrarGraficos) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Evolución de muestras", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            val evolucion = vm.evolucionTemporal.takeLast(7)
+                            val maxMuestras = evolucion.maxOfOrNull { it.cantidad }?.coerceAtLeast(1) ?: 1
+                            if (evolucion.isEmpty()) {
+                                Text("Aún no hay datos para este período.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                evolucion.forEach { punto ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(punto.fechaTexto, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp))
+                                        LinearProgressIndicator(
+                                            progress = { punto.cantidad.toFloat() / maxMuestras },
+                                            modifier = Modifier.weight(1f).height(6.dp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text("${punto.cantidad}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 8.dp))
+                                    }
+                                }
+                            }
+
+                            Text("Individuos por centro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            val centros = vm.individuosPorCentro.take(5)
+                            val maxCentro = centros.maxOfOrNull { it.totalIndividuos }?.coerceAtLeast(1) ?: 1
+                            if (centros.isEmpty()) {
+                                Text("Aún no hay datos por centro.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                centros.forEach { item ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(item.centro, style = MaterialTheme.typography.labelSmall)
+                                            Text("${item.totalIndividuos}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { item.totalIndividuos.toFloat() / maxCentro },
+                                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Botón para sincronizar
+            item {
+                AquaTrazButton(
+                    text = if (vm.cargando) "Sincronizando..." else "Sincronizar con Servidor ($porSincronizar)",
+                    icono = Icons.Default.Sync,
+                    onClick = { vm.sincronizar() },
+                    enabled = !vm.cargando && porSincronizar > 0
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+            if (vm.soloLocalesCount > 0 || vm.otraCuentaCount > 0) {
+                item {
+                    Text(
+                        text = "Solo locales (sin propietario): ${vm.soloLocalesCount} · De otra cuenta: ${vm.otraCuentaCount}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
-        Text(
-            text = "Historial Completo",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+            if (vm.cargando) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
 
-        Spacer(modifier = Modifier.height(6.dp))
+            if (vm.mensaje.isNotEmpty()) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = vm.mensaje,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+            }
 
-        if (lista.isEmpty()) {
-            Text(
-                text = "No hay muestras registradas.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            item {
+                Text(
+                    text = "Historial Completo",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (lista.isEmpty()) {
+                item {
+                    Text(
+                        text = "No hay muestras registradas.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                    )
+                }
+            } else {
                 items(lista, key = { it.id }) { m ->
                     TarjetaMuestra(m = m, onClick = { onDetalle(m.id) })
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedButton(
-            onClick = onVolver,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Volver al Inicio")
+            item {
+                OutlinedButton(
+                    onClick = onVolver,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Volver al Inicio")
+                }
+            }
         }
 
         SnackbarHost(hostState = snackbarHostState)

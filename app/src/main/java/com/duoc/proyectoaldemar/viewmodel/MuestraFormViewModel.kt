@@ -153,6 +153,16 @@ class MuestraFormViewModel(app: Application, handle: SavedStateHandle) : Android
         f = f.copy(conteoAsistido = asistido.toString())
     }
 
+    /** Aplica el resultado del conteo asistido directamente en Conteo Manual sin duplicar totales. */
+    fun aplicarConteoAsistidoEnManual(nuevasMarcas: List<MarcaConteo>, nuevoConteo: Int) {
+        marcas = nuevasMarcas
+        val total = nuevoConteo.coerceIn(0, 5000)
+        f = f.copy(
+            conteoManual = total.toString(),
+            conteoAsistido = "0"
+        )
+    }
+
     /** enviar = false guarda borrador; enviar = true exige datos completos y fotografía. */
     fun guardar(enviar: Boolean) {
         if (copiandoFoto) return

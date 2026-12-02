@@ -116,9 +116,9 @@ fun AddSampleScreen(
             fotoPath = fotoParaConteo,
             muestraUuid = f.uuid,
             marcasIniciales = vm.marcas,
-            conteoInicial = f.conteoAsistido.toIntOrNull() ?: 0,
+            conteoInicial = f.conteoManual.toIntOrNull() ?: 0,
             onGuardarConteo = { marcas, nuevoConteo ->
-                vm.actualizarMarcas(marcas, nuevoConteo)
+                vm.aplicarConteoAsistidoEnManual(marcas, nuevoConteo)
                 mostrarConteoAsistido = false
             },
             onCancelar = { mostrarConteoAsistido = false }
@@ -182,7 +182,7 @@ fun AddSampleScreen(
                         Text("1. Ubicación del Conteo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
 
-                    Selector("Centro de Cultivo", f.centro, DatosDemo.centros, e["centro"], icono = Icons.Default.LocationOn) { vm.editar(f.copy(centro = it)) }
+                    Selector("Centro de Cultivo", f.centro, DatosDemo.centros, e["centro"]) { vm.editar(f.copy(centro = it)) }
                     Selector("Tren", f.tren, DatosDemo.trenes, e["tren"]) { vm.editar(f.copy(tren = it)) }
                     Selector("Línea de Cultivo", f.linea, DatosDemo.lineas, e["linea"]) { vm.editar(f.copy(linea = it)) }
                 }
@@ -208,41 +208,14 @@ fun AddSampleScreen(
                     }
 
                     Campo("Tramo Medido (cm)", f.tramo, e["tramo"], teclado = KeyboardType.Number, icono = Icons.Default.Straighten) { vm.editar(f.copy(tramo = it)) }
-                    Campo("Conteo Manual", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
+                    Campo("Conteo", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
 
-                    Text("Botones Rápidos de Conteo Manual:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Botones Rápidos de Conteo:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.sumarConteo(-1) }, shape = RoundedCornerShape(10.dp)) { Text("-1") }
                         OutlinedButton(onClick = { vm.sumarConteo(1) }, shape = RoundedCornerShape(10.dp)) { Text("+1") }
                         OutlinedButton(onClick = { vm.sumarConteo(5) }, shape = RoundedCornerShape(10.dp)) { Text("+5") }
                         OutlinedButton(onClick = { vm.sumarConteo(10) }, shape = RoundedCornerShape(10.dp)) { Text("+10") }
-                    }
-
-                    val manualNum = f.conteoManual.toIntOrNull()
-                    val asistidoNum = f.conteoAsistido.toIntOrNull()
-                    val manualText = if (manualNum != null && manualNum in 0..5000) "$manualNum individuos" else "Entrada inválida"
-                    val asistidoText = if (asistidoNum != null && asistidoNum in 0..5000) "$asistidoNum individuos" else "Entrada inválida"
-                    val totalDisplay = if (manualNum != null && manualNum in 0..5000 && asistidoNum != null && asistidoNum in 0..5000) {
-                        val sum = manualNum.toLong() + asistidoNum.toLong()
-                        if (sum > 5000L) "Supera límite (5000)" else "$sum individuos"
-                    } else {
-                        "Entrada inválida"
-                    }
-                    val esError = manualNum == null || manualNum !in 0..5000 || asistidoNum == null || asistidoNum !in 0..5000 || (manualNum.toLong() + asistidoNum.toLong() > 5000L)
-
-                    Surface(
-                        color = if (esError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text("Resumen de Conteo:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text("• Manual: $manualText", style = MaterialTheme.typography.bodySmall)
-                            Text("• Asistido (Marcas en foto): $asistidoText", style = MaterialTheme.typography.bodySmall)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Total General: $totalDisplay", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                        }
                     }
 
                     Campo("Calibre Promedio mm (opcional)", f.calibre, e["calibre"], teclado = KeyboardType.Decimal) { vm.editar(f.copy(calibre = it)) }
@@ -290,7 +263,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cámara (CameraX)")
+                            Text("Cámara")
                         }
 
                         OutlinedButton(
@@ -341,7 +314,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.Numbers, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Contar individuos en la foto (${f.conteoAsistido} marcados)")
+                            Text("Contar individuos en la foto")
                         }
                     }
 

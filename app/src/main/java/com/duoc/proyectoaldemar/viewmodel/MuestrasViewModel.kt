@@ -22,8 +22,9 @@ class MuestrasViewModel(app: Application) : AndroidViewModel(app) {
 
     val muestras: List<Muestra>
         get() {
-            if (Sesion.usuario == null) return emptyList()
-            return Reglas.filtrar(visibles, texto, estado)
+            val u = Sesion.usuario ?: return emptyList()
+            val baseInicio = Reglas.paraInicio(u, visibles)
+            return Reglas.filtrar(baseInicio, texto, estado)
         }
 
     init {

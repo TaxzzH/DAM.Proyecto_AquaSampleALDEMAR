@@ -25,6 +25,7 @@ import com.duoc.proyectoaldemar.ui.admin.AdminUsersScreen
 import com.duoc.proyectoaldemar.ui.detalle.DetalleScreen
 import com.duoc.proyectoaldemar.ui.inicio.HomeScreen
 import com.duoc.proyectoaldemar.ui.login.LoginScreen
+import com.duoc.proyectoaldemar.ui.marino.MarineScreen
 import com.duoc.proyectoaldemar.ui.navigation.BottomNavItem
 import com.duoc.proyectoaldemar.ui.navigation.Screen
 import com.duoc.proyectoaldemar.ui.nuevamuestra.AddSampleScreen
@@ -42,12 +43,24 @@ fun AppNavigation() {
     val currentRoute = navBackStackEntry?.destination?.route
 
     val usuario = Sesion.usuario
-    val showBottomBar = currentRoute in listOf(Screen.Home.route, Screen.History.route) && usuario?.rol != Rol.EN_ESPERA
-
-    val bottomNavItems = listOf(
-        BottomNavItem.Home,
-        BottomNavItem.History
+    val showBottomBar = currentRoute in listOf(
+        Screen.Home.route,
+        Screen.History.route,
+        Screen.Marine.route
     )
+
+    val bottomNavItems = if (usuario?.rol == Rol.EN_ESPERA) {
+        listOf(
+            BottomNavItem.Home,
+            BottomNavItem.Marine
+        )
+    } else {
+        listOf(
+            BottomNavItem.Home,
+            BottomNavItem.History,
+            BottomNavItem.Marine
+        )
+    }
 
     Scaffold(
         bottomBar = {
@@ -128,6 +141,9 @@ fun AppNavigation() {
                     onVolver = { nav.popBackStack() },
                     onDetalle = { nav.navigate("detalle/$it") }
                 )
+            }
+            composable(Screen.Marine.route) {
+                MarineScreen()
             }
         }
     }
