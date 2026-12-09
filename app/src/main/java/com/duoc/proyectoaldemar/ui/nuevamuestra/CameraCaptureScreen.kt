@@ -128,7 +128,7 @@ fun CameraCaptureScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Captura con CameraX",
+                    text = "Capturar evidencia",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -148,7 +148,7 @@ fun CameraCaptureScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "⚠️ No se pudo iniciar el visor de cámara",
+                            text = "No se pudo iniciar la cámara",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -162,7 +162,7 @@ fun CameraCaptureScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedButton(onClick = onCancelar, modifier = Modifier.fillMaxWidth()) {
-                    Text("Volver al formulario (Usar Galería)")
+                    Text("Volver y elegir desde galería")
                 }
             } else {
                 Box(
@@ -215,35 +215,27 @@ fun CameraCaptureScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 20.dp)
-                            .size(72.dp)
+                            .size(60.dp)
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.primary,
                             shape = CircleShape,
                             modifier = Modifier.fillMaxSize(),
-                            shadowElevation = 6.dp
+                            shadowElevation = 1.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Camera,
                                     contentDescription = "Tomar Foto",
                                     tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onCancelar,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("Cancelar")
-                }
+
             }
         }
     }

@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +31,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Water
-import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -91,43 +94,21 @@ fun EstadoBadge(
     modifier: Modifier = Modifier,
     soloIcono: Boolean = false
 ) {
-    val colorEstado = estado.color()
-    Surface(
-        color = colorEstado.copy(alpha = 0.15f),
-        shape = CircleShape,
-        modifier = modifier
-    ) {
-        if (soloIcono) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(7.dp)
-            ) {
-                Icon(
-                    imageVector = estado.icono(),
-                    contentDescription = estado.etiqueta,
-                    tint = colorEstado,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = estado.icono(),
-                    contentDescription = estado.etiqueta,
-                    tint = colorEstado,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = estado.etiqueta,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorEstado
-                )
-            }
+    val colores = MaterialTheme.colorScheme
+    val (fondo, texto) = when (estado) {
+        Estado.OBSERVADO -> colores.errorContainer to colores.onErrorContainer
+        Estado.PENDIENTE -> colores.secondaryContainer to colores.onSecondaryContainer
+        Estado.VALIDADO, Estado.CORREGIDO -> colores.primaryContainer to colores.onPrimaryContainer
+        Estado.BORRADOR -> colores.surfaceVariant to colores.onSurfaceVariant
+    }
+    Surface(color = fondo, contentColor = texto, shape = RoundedCornerShape(6.dp), modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Icon(estado.icono(), if (soloIcono) estado.etiqueta else null, modifier = Modifier.size(14.dp))
+            if (!soloIcono) Text(estado.etiqueta, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -253,7 +234,8 @@ fun Selector(
     }
 }
 
-/** Tarjeta de muestra moderna con sombras, insignias de estado y detalles visuales */
+/** Fila de catálogo con estado de revisión y sincronización separados. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TarjetaMuestra(
     m: Muestra,
@@ -261,175 +243,30 @@ fun TarjetaMuestra(
     modifier: Modifier = Modifier
 ) {
     val densidad = Reglas.densidad(m.conteo, m.tramoCm)
+    val colores = MaterialTheme.colorScheme
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
+    OutlinedCard(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = colores.surface),
+        border = BorderStroke(1.dp, colores.outlineVariant)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // Cabecera: Ubicación y Estado
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "${m.centro} · ${m.tren}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(m.centro, style = MaterialTheme.typography.titleMedium)
+                    Text("${m.tren} · ${m.linea}", color = colores.onSurfaceVariant)
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                EstadoBadge(estado = m.estado, soloIcono = true)
+                Icon(Icons.Default.ChevronRight, "Ver detalle", tint = colores.primary)
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Subtítulo: Línea y Operador
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Water,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Línea: ${m.linea}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = m.operador,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EstadoBadge(m.estado)
+                Text("Sincronización: ${m.estadoSincronizacion.etiqueta}", style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Métricas en la tarjeta
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Conteo Total",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${m.conteo} ind",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Tramo",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${m.tramoCm} cm",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Densidad",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${"%.1f".format(Locale.US, densidad)} ind/m",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = "Ver Detalle",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Fecha
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    modifier = Modifier.size(12.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = m.fechaHora.fecha(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-            }
+            androidx.compose.material3.HorizontalDivider(color = colores.outlineVariant)
+            Text("${m.conteo} ind · ${m.tramoCm} cm · ${"%.1f".format(Locale.US, densidad)} ind/m", style = MaterialTheme.typography.labelLarge, color = colores.primary)
+            Text("${m.fechaHora.fecha()} · ${m.operador}", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
         }
     }
 }

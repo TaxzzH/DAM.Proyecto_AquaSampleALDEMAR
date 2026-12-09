@@ -2,6 +2,8 @@ package com.duoc.proyectoaldemar.model
 
 import java.util.UUID
 
+internal const val MAX_CONTEO_MUESTRA = 5000
+
 /** Lo que el usuario escribe en la pantalla. Todo es texto para poder validarlo antes de convertirlo. */
 data class Formulario(
     val id: Long = 0,
@@ -24,13 +26,15 @@ data class Formulario(
     val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
     val propietarioInsforgeId: String? = null
 ) {
-    val conteo: String
+    val totalCalculado: Int?
         get() {
-            val manual = conteoManual.toLongOrNull() ?: 0L
-            val asistido = conteoAsistido.toLongOrNull() ?: 0L
-            val total = manual + asistido
-            return total.toString()
+            val manual = conteoManual.toIntOrNull() ?: return null
+            val asistido = conteoAsistido.toIntOrNull() ?: return null
+            if (manual !in 0..MAX_CONTEO_MUESTRA || asistido !in 0..MAX_CONTEO_MUESTRA) return null
+            return (manual + asistido).takeIf { it <= MAX_CONTEO_MUESTRA }
         }
+
+    val conteo: String get() = totalCalculado?.toString().orEmpty()
 
     fun aMuestra(estado: Estado): Result<Muestra> {
         val manual = conteoManual.toIntOrNull()

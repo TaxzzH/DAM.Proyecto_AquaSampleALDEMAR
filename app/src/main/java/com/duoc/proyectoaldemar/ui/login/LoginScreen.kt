@@ -1,166 +1,158 @@
 package com.duoc.proyectoaldemar.ui.login
 
-import androidx.compose.animation.AnimatedVisibility
+import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazButton
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazTextField
-import com.duoc.proyectoaldemar.ui.theme.EP2_ProyectoALDEMARTheme
 import com.duoc.proyectoaldemar.viewmodel.AuthViewModel
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     onIngreso: () -> Unit = {},
     onLoginSuccess: (() -> Unit)? = null,
     vm: AuthViewModel = viewModel()
 ) {
-    val onSuccess = onLoginSuccess ?: onIngreso
+    val focus = LocalFocusManager.current
+    val colores = MaterialTheme.colorScheme
+    var aviso by rememberSaveable { mutableStateOf<String?>(null) }
+    var mostrarAyudaDemo by rememberSaveable { mutableStateOf(false) }
+    var intento by rememberSaveable { mutableStateOf(false) }
+    val demo = vm.esModoDemo
 
-    AquaTrazScreen {
-        AquaTrazHeader()
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Tarjeta central de inicio de sesión
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = "Acceso al Sistema",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                // Campo de Código de Usuario
-                AquaTrazTextField(
-                    value = vm.correo,
-                    onValueChange = { vm.correo = it },
-                    label = if (vm.esModoDemo) "Código de Usuario" else "Correo Electrónico",
-                    placeholder = if (vm.esModoDemo) "OP-01, SUP-01, AN-01" else "ejemplo@duoc.cl",
-                    icono = Icons.Default.Badge,
-                    onClear = { vm.correo = "" }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Campo de Clave
-                AquaTrazTextField(
-                    value = vm.clave,
-                    onValueChange = { vm.clave = it },
-                    label = "Contraseña",
-                    placeholder = "••••••••",
-                    isPassword = true,
-                    icono = Icons.Default.Lock,
-                    onClear = { vm.clave = "" }
-                )
-
-                AnimatedVisibility(visible = vm.error != null) {
-                    vm.error?.let { errorMsg ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp)
-                        ) {
-                            Text(
-                                text = errorMsg,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(8.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Botón de Ingreso
-                AquaTrazButton(
-                    text = if (vm.cargando) "Iniciando sesión..." else if (vm.esModoDemo) "Ingresar (Modo Demo)" else "Ingresar con InsForge",
-                    icono = Icons.AutoMirrored.Filled.Login,
-                    enabled = !vm.cargando,
-                    onClick = {
-                        vm.ingresar(onSuccess = onSuccess)
-                    }
-                )
-            }
+    fun ingresar() {
+        if (vm.cargando) return
+        aviso = when {
+            vm.correo.isBlank() || vm.clave.isBlank() -> "Completa tus datos para continuar."
+            !demo && !Patterns.EMAIL_ADDRESS.matcher(vm.correo.trim()).matches() -> "Revisa el formato del correo electrónico."
+            else -> null
         }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        androidx.compose.material3.TextButton(
-            onClick = { vm.esModoDemo = !vm.esModoDemo },
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) {
-            Text(if (vm.esModoDemo) "← Volver a Login con InsForge" else "Usar Modo Demo local (sin conexión)")
+        intento = aviso == null
+        if (intento) {
+            focus.clearFocus()
+            vm.ingresar(onLoginSuccess ?: onIngreso)
         }
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-fun LoginScreenPreview() {
-    EP2_ProyectoALDEMARTheme {
-        LoginScreen(
-            onIngreso = {}
-        )
+    AquaTrazScreen {
+        Column(
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 440.dp)
+                .fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            AquaTrazHeader()
+            Surface(color = colores.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Trazabilidad acuícola", style = MaterialTheme.typography.labelLarge, color = colores.onPrimaryContainer)
+                    Text(if (demo) "Acceso Demo" else "Inicia sesión", style = MaterialTheme.typography.headlineMedium, color = colores.onPrimaryContainer)
+                    Text(
+                        if (demo) "Sesión local para probar el flujo de trabajo." else "Registra y consulta muestras de cultivo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colores.onPrimaryContainer
+                    )
+                }
+            }
+            AquaTrazTextField(
+                value = vm.correo,
+                onValueChange = { vm.correo = it
+                    aviso = null
+                    intento = false },
+                label = if (demo) "Código de usuario" else "Correo electrónico",
+                placeholder = if (demo) "Código Demo" else "nombre@empresa.cl",
+                icono = Icons.Default.Person,
+                enabled = !vm.cargando,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (demo) KeyboardType.Ascii else KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                )
+            )
+            AquaTrazTextField(
+                value = vm.clave,
+                onValueChange = { vm.clave = it
+                    aviso = null
+                    intento = false },
+                label = "Contraseña",
+                placeholder = "Introduce tu contraseña",
+                isPassword = true,
+                icono = Icons.Default.Lock,
+                enabled = !vm.cargando,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { ingresar() })
+            )
+            val mensaje = aviso ?: vm.error?.takeIf { intento }?.let {
+                if (demo) "No se pudo iniciar la sesión Demo. Revisa el código y la contraseña."
+                else "No se pudo iniciar sesión. Revisa tus datos o vuelve a intentar cuando el servicio esté disponible."
+            }
+            if (mensaje != null) {
+                Surface(color = colores.errorContainer, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        mensaje,
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.padding(12.dp),
+                        color = colores.onErrorContainer
+                    )
+                }
+            }
+            AquaTrazButton(
+                text = if (vm.cargando) "Iniciando sesión…" else if (demo) "Ingresar en Demo" else "Ingresar",
+                onClick = { ingresar() },
+                enabled = !vm.cargando
+            )
+            if (vm.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (demo) {
+                TextButton(onClick = { mostrarAyudaDemo = !mostrarAyudaDemo }) {
+                    Text(if (mostrarAyudaDemo) "Ocultar cuentas Demo" else "Ver cuentas Demo")
+                }
+                if (mostrarAyudaDemo) {
+                    Text("Operador OP-01 · Supervisor SUP-01 · Analista AN-01\nAdministrador ADM-01 · En espera ESP-01\nContraseña Demo: 1234")
+                }
+            }
+            TextButton(
+                onClick = {
+                    vm.esModoDemo = !demo
+                    vm.correo = ""
+                    vm.clave = ""
+                    aviso = null
+                    intento = false
+                    mostrarAyudaDemo = false
+                },
+                enabled = !vm.cargando,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text(if (demo) "Volver al acceso de empresa" else "Usar modo Demo")
+            }
+        }
     }
 }

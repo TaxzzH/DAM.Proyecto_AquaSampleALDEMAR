@@ -5,16 +5,16 @@ import androidx.compose.ui.graphics.Color
 // --- PALETA MODO CLARO ---
 val MainColor = Color(0xFF0077B6)          // Azul primario acuícola
 val SecColor = Color(0xFF00B4D8)           // Azul secundario
-val FondoGeneralColor = Color(0xFFF4F8FA)  // Azul helado/blanco suave de fondo
-val TextColor = Color(0xFF1E293B)          // Azul pizarra oscuro para texto
+val FondoGeneralColor = Color(0xFFF5F9FC)  // Azul helado/blanco suave de fondo
+val TextColor = Color(0xFF1B1B1B)          // Texto principal
 val DetallesColor = Color(0xFF48CAE4)       // Detalles cyan
 
 // --- PALETA MODO OSCURO ---
 val DarkMainColor = Color(0xFF90E0EF)
 val DarkSecColor = Color(0xFF00B4D8)
-val DarkFondoGeneralColor = Color(0xFF0F172A)
+val DarkFondoGeneralColor = Color(0xFF101B25)
 val DarkTextColor = Color(0xFFF8FAFC)
-val DarkDetallesColor = Color(0xFF1E293B)
+val DarkDetallesColor = Color(0xFF182833)
 
 // --- COLORES DE ESTADO (MUESTRAS) ---
 val EstadoBorrador = Color(0xFF64748B)    // Gris pizarra

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +30,8 @@ import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material3.Card
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,11 +65,13 @@ import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
 import com.duoc.proyectoaldemar.ui.componentes.Campo
 import com.duoc.proyectoaldemar.ui.componentes.Selector
+import com.duoc.proyectoaldemar.ui.componentes.fecha
 import com.duoc.proyectoaldemar.ui.theme.EP2_ProyectoALDEMARTheme
 import com.duoc.proyectoaldemar.util.Fotos
 import com.duoc.proyectoaldemar.viewmodel.MuestraFormViewModel
 import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddSampleScreen(
     onVolver: () -> Unit = {},
@@ -116,9 +122,10 @@ fun AddSampleScreen(
             fotoPath = fotoParaConteo,
             muestraUuid = f.uuid,
             marcasIniciales = vm.marcas,
-            conteoInicial = f.conteoManual.toIntOrNull() ?: 0,
+            conteoInicial = f.conteoAsistido.toIntOrNull() ?: 0,
+            conteoManual = f.conteoManual.toIntOrNull(),
             onGuardarConteo = { marcas, nuevoConteo ->
-                vm.aplicarConteoAsistidoEnManual(marcas, nuevoConteo)
+                vm.actualizarMarcas(marcas, nuevoConteo)
                 mostrarConteoAsistido = false
             },
             onCancelar = { mostrarConteoAsistido = false }
@@ -136,8 +143,8 @@ fun AddSampleScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = if (f.id == 0L) "Nueva Muestra de Choritos" else "Editar Muestra #${f.id}",
-                style = MaterialTheme.typography.titleLarge,
+                text = if (f.id == 0L) "Nueva muestra" else "Editar muestra #${f.id}",
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -150,7 +157,7 @@ fun AddSampleScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "⚠️ Muestra Observada por Supervisor:",
+                            text = "Observación del supervisor",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -164,54 +171,75 @@ fun AddSampleScreen(
             }
 
             // Seccion 1: Ubicacion en Centro
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            OutlinedCard(
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("1. Ubicación del Conteo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Identificación de la muestra", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
 
                     Selector("Centro de Cultivo", f.centro, DatosDemo.centros, e["centro"]) { vm.editar(f.copy(centro = it)) }
                     Selector("Tren", f.tren, DatosDemo.trenes, e["tren"]) { vm.editar(f.copy(tren = it)) }
                     Selector("Línea de Cultivo", f.linea, DatosDemo.lineas, e["linea"]) { vm.editar(f.copy(linea = it)) }
+                    Text("Fecha de registro · ${f.fechaHora.fecha()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
             // Seccion 2: Conteo y Medida
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            OutlinedCard(
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Numbers, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("2. Mediciones de Terreno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Medición y conteo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
 
                     Campo("Tramo Medido (cm)", f.tramo, e["tramo"], teclado = KeyboardType.Number, icono = Icons.Default.Straighten) { vm.editar(f.copy(tramo = it)) }
-                    Campo("Conteo", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
+                    Campo("Conteo manual", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
 
-                    Text("Botones Rápidos de Conteo:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "En el conteo manual, incluye solo individuos que no estén marcados en la foto.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Total calculado", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(
+                                f.totalCalculado?.let { "$it individuos" } ?: "Revisa el conteo (máximo 5000)",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text("Asistido: ${f.conteoAsistido} · Marcas: ${vm.marcas.size}", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.sumarConteo(-1) }, shape = RoundedCornerShape(10.dp)) { Text("-1") }
                         OutlinedButton(onClick = { vm.sumarConteo(1) }, shape = RoundedCornerShape(10.dp)) { Text("+1") }
                         OutlinedButton(onClick = { vm.sumarConteo(5) }, shape = RoundedCornerShape(10.dp)) { Text("+5") }
@@ -224,22 +252,22 @@ fun AddSampleScreen(
             }
 
             // Seccion 3: Evidencia Fotografica
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            OutlinedCard(
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("3. Fotografía de Respaldo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Evidencia fotográfica", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -263,7 +291,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cámara")
+                            Text(if (fotoParaConteo == null) "Cámara" else "Volver a capturar")
                         }
 
                         OutlinedButton(
@@ -276,7 +304,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Galería")
+                            Text(if (fotoParaConteo == null) "Galería" else "Elegir otra foto")
                         }
                     }
 
@@ -299,7 +327,7 @@ fun AddSampleScreen(
 
                     if (denegoPermisoCamara) {
                         Text(
-                            text = "⚠️ Permiso de cámara denegado. Puedes habilitarlo en los ajustes o seleccionar una foto desde Galería.",
+                            text = "Permiso de cámara denegado. Habilítalo en Ajustes o elige una foto de la galería.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -359,7 +387,7 @@ fun AddSampleScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -374,7 +402,7 @@ fun AddSampleScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Text("Cancelar")
             }

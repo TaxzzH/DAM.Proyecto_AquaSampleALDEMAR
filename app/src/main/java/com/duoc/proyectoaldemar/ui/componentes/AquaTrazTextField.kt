@@ -1,11 +1,15 @@
 package com.duoc.proyectoaldemar.ui.componentes
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +17,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -31,8 +39,12 @@ fun AquaTrazTextField(
     modifier: Modifier = Modifier,
     isPassword: Boolean = false,
     icono: ImageVector? = null,
-    onClear: (() -> Unit)? = null
+    onClear: (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    enabled: Boolean = true
 ) {
+    var visible by remember(isPassword) { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -44,23 +56,35 @@ fun AquaTrazTextField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)) },
+            placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            enabled = enabled,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = if (isPassword && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             leadingIcon = icono?.let {
-                { Icon(it, contentDescription = label, tint = MaterialTheme.colorScheme.primary) }
+                { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
             },
-            trailingIcon = if (value.isNotEmpty() && onClear != null) {
+            trailingIcon = if (isPassword) {
+                {
+                    IconButton(enabled = enabled, onClick = { visible = !visible }) {
+                        Icon(
+                            if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (visible) "Ocultar contraseña" else "Mostrar contraseña"
+                        )
+                    }
+                }
+            } else if (value.isNotEmpty() && onClear != null) {
                 {
                     IconButton(onClick = onClear) {
-                        Icon(Icons.Default.Clear, contentDescription = "Limpiar text", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Clear, contentDescription = "Limpiar campo", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else null,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
             ),

@@ -1,5 +1,7 @@
 package com.duoc.proyectoaldemar.ui.resumen
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +63,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.duoc.proyectoaldemar.demo.DemoUsuarios
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.Rol
 import com.duoc.proyectoaldemar.model.Sesion
@@ -74,7 +77,10 @@ import com.duoc.proyectoaldemar.ui.theme.EP2_ProyectoALDEMARTheme
 import com.duoc.proyectoaldemar.util.PdfReportGenerator
 import com.duoc.proyectoaldemar.viewmodel.ResumenViewModel
 import com.duoc.proyectoaldemar.viewmodel.RangoFecha
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -94,7 +100,48 @@ fun HistoryScreen(
     var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     var mostrarGraficos by rememberSaveable { mutableStateOf(false) }
     var pdfGenerado by remember { mutableStateOf<File?>(null) }
+    var generandoPdf by remember { mutableStateOf(false) }
     val esAnalista = Sesion.usuario?.rol == Rol.ANALISTA
+
+    fun abrirOCompartirPdf(archivo: File, compartir: Boolean) {
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
+            val intent = if (compartir) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "Reporte PDF", uri)
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(if (compartir) Intent.createChooser(intent, "Compartir reporte") else intent)
+        } catch (_: ActivityNotFoundException) {
+            pdfGenerado = null
+            scope.launch { snackbarHostState.showSnackbar("No hay una aplicación disponible para esta acción.") }
+        } catch (_: SecurityException) {
+            pdfGenerado = null
+            scope.launch { snackbarHostState.showSnackbar("No se pudo dar acceso al reporte.") }
+        } catch (_: IllegalArgumentException) {
+            pdfGenerado = null
+            scope.launch { snackbarHostState.showSnackbar("No se pudo acceder al reporte.") }
+        }
+    }
+
+    pdfGenerado?.let { archivo ->
+        AlertDialog(
+            onDismissRequest = { pdfGenerado = null },
+            title = { Text("Reporte generado") },
+            text = { Text("Elige cómo usar el reporte PDF.") },
+            dismissButton = {
+                TextButton(onClick = { abrirOCompartirPdf(archivo, compartir = false) }) { Text("Abrir") }
+            },
+            confirmButton = {
+                TextButton(onClick = { abrirOCompartirPdf(archivo, compartir = true) }) { Text("Compartir") }
+            }
+        )
+    }
 
     AquaTrazScreen {
         AquaTrazHeader()
@@ -116,12 +163,18 @@ fun HistoryScreen(
                         Icon(Icons.Default.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Resumen y Métricas",
-                            style = MaterialTheme.typography.titleLarge,
+                            text = "Historial de muestras",
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+
+                    Text(
+                        "${vm.centroSeleccionado} · ${vm.rangoFechaSeleccionado.etiqueta} · ${vm.estadoSeleccionado?.etiqueta ?: "Todos los estados"}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
 
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -134,7 +187,7 @@ fun HistoryScreen(
                         ) {
                             Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Filtros", style = MaterialTheme.typography.labelMedium)
+                            Text(if (mostrarFiltros) "Ocultar filtros" else "Filtros", style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = {
@@ -160,27 +213,46 @@ fun HistoryScreen(
                         if (esAnalista) {
                             OutlinedButton(
                                 onClick = {
-                                    try {
-                                        val archivo = PdfReportGenerator.generarReporteMuestras(
-                                            context = context,
-                                            muestras = lista,
-                                            filtroCentro = vm.centroSeleccionado,
-                                            filtroPeriodo = vm.rangoFechaSeleccionado.etiqueta,
-                                            filtroEstado = vm.estadoSeleccionado?.etiqueta ?: "Todos",
-                                            densidadPromedio = vm.densidadPromedio
-                                        )
-                                        pdfGenerado = archivo
-                                    } catch (e: Exception) {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Error al generar PDF: ${e.message ?: "desconocido"}")
+                                    if (generandoPdf) return@OutlinedButton
+                                    val muestras = lista.toList()
+                                    val centro = vm.centroSeleccionado
+                                    val periodo = vm.rangoFechaSeleccionado.etiqueta
+                                    val estado = vm.estadoSeleccionado?.etiqueta ?: "Todos"
+                                    val densidad = vm.densidadPromedio
+                                    val codigo = Sesion.usuario?.codigo
+                                    val esDemo = DemoUsuarios.usuarios.any { it.codigo == codigo }
+                                    generandoPdf = true
+                                    scope.launch {
+                                        try {
+                                            pdfGenerado = withContext(Dispatchers.IO) {
+                                                PdfReportGenerator.generarReporteMuestras(
+                                                    context = context,
+                                                    muestras = muestras,
+                                                    filtroCentro = centro,
+                                                    filtroPeriodo = periodo,
+                                                    filtroEstado = estado,
+                                                    densidadPromedio = densidad,
+                                                    esDemo = esDemo
+                                                )
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            snackbarHostState.showSnackbar("No se pudo generar el reporte PDF.")
+                                        } finally {
+                                            generandoPdf = false
                                         }
                                     }
                                 },
+                                enabled = !generandoPdf,
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Exportar PDF", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    if (generandoPdf) "Generando PDF…" else "Exportar PDF",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                             }
                         }
                     }
@@ -190,9 +262,9 @@ fun HistoryScreen(
             if (mostrarFiltros) {
                 item {
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -289,7 +361,7 @@ fun HistoryScreen(
                             modifier = Modifier.weight(1f)
                         )
                         KpiCard(
-                            titulo = "Por Sincronizar",
+                            titulo = "En cola de sincronización",
                             valor = "$porSincronizar",
                             icono = if (porSincronizar == 0) Icons.Default.CloudDone else Icons.Default.Sync,
                             destacado = porSincronizar > 0,
@@ -302,14 +374,14 @@ fun HistoryScreen(
             // Desglose por estado
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Desglose por Estado:",
+                            text = "Estados de revisión",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -352,9 +424,9 @@ fun HistoryScreen(
             if (mostrarGraficos) {
                 item {
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -421,7 +493,7 @@ fun HistoryScreen(
             if (vm.soloLocalesCount > 0 || vm.otraCuentaCount > 0) {
                 item {
                     Text(
-                        text = "Solo locales (sin propietario): ${vm.soloLocalesCount} · De otra cuenta: ${vm.otraCuentaCount}",
+                        text = "Sincronización · Solo locales: ${vm.soloLocalesCount} · De otra cuenta: ${vm.otraCuentaCount}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -459,7 +531,7 @@ fun HistoryScreen(
 
             item {
                 Text(
-                    text = "Historial Completo",
+                    text = "Resultados · ${lista.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -468,7 +540,7 @@ fun HistoryScreen(
             if (lista.isEmpty()) {
                 item {
                     Text(
-                        text = "No hay muestras registradas.",
+                        text = if (vm.todasLasMuestrasVisibles.isEmpty()) "No hay muestras disponibles para tu rol." else "Ninguna muestra coincide con estos filtros.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     )
@@ -489,7 +561,7 @@ fun HistoryScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Volver al Inicio")
+                    Text("Volver")
                 }
             }
         }
@@ -507,11 +579,11 @@ fun KpiCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (destacado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

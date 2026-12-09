@@ -1,179 +1,242 @@
 package com.duoc.proyectoaldemar.util
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.Muestra
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object PdfReportGenerator {
-
-    private const val PAGE_WIDTH = 595
-    private const val PAGE_HEIGHT = 842
-    private const val MARGIN = 36f
-    private const val FOOTER_Y = 812f
-
     fun generarReporteMuestras(
         context: Context,
         muestras: List<Muestra>,
         filtroCentro: String,
         filtroPeriodo: String,
         filtroEstado: String,
-        densidadPromedio: Double
+        densidadPromedio: Double,
+        esDemo: Boolean = false
     ): File {
-        val dirReportes = File(context.filesDir, "reportes").apply {
-            if (!exists()) mkdirs()
+        val emitido = Date()
+        val carpeta = File(context.filesDir, "reportes")
+        if (!carpeta.isDirectory && !carpeta.mkdirs() && !carpeta.isDirectory) {
+            throw java.io.IOException("No se pudo preparar la carpeta de reportes.")
         }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val archivoPdf = File(dirReportes, "Reporte_AquaTraz_$stamp.pdf")
-
-        val sdfFecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        val sello = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(emitido)
+        val archivo = File.createTempFile("Reporte_AquaTraz_${sello}_", ".pdf", carpeta)
         val pdf = PdfDocument()
-
-        val titlePaint = Paint().apply {
-            color = Color.rgb(0, 119, 182)
-            textSize = 18f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        try {
+            val reporte = Reporte(pdf, emitido, esDemo)
+            try {
+                reporte.dibujar(muestras, filtroCentro, filtroPeriodo, filtroEstado, densidadPromedio)
+                archivo.outputStream().buffered().use(pdf::writeTo)
+            } finally {
+                reporte.terminar()
+                pdf.close()
+            }
+            return archivo
+        } catch (e: Exception) {
+            archivo.delete()
+            throw e
         }
-        val subtitlePaint = Paint().apply {
-            color = Color.DKGRAY
-            textSize = 10.5f
-        }
-        val sectionPaint = Paint().apply {
-            color = Color.BLACK
-            textSize = 11.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val bodyPaint = Paint().apply {
-            color = Color.BLACK
-            textSize = 9.5f
-        }
-        val mutedPaint = Paint().apply {
-            color = Color.GRAY
-            textSize = 8.5f
-        }
-        val dividerPaint = Paint().apply {
-            color = Color.LTGRAY
-            strokeWidth = 1f
-        }
+    }
 
-        var pageNumber = 1
-        var page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
-        var canvas = page.canvas
-        var y = 44f
+    private class Reporte(
+        private val pdf: PdfDocument,
+        private val emitido: Date,
+        private val esDemo: Boolean
+    ) {
+        private val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("es-CL"))
+        private val azul = Color.rgb(0, 119, 182)
+        private val marino = Color.rgb(11, 48, 68)
+        private val papel = Color.rgb(245, 249, 252)
+        private val tinta = Color.rgb(27, 27, 27)
+        private val gris = Color.rgb(67, 85, 98)
+        private val linea = Color.rgb(209, 223, 231)
+        private val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val cuerpo = tipo(10.5f, tinta)
+        private val etiqueta = tipo(9.5f, gris, true)
+        private val seccion = tipo(13f, marino, true)
+        private val titulo = tipo(24f, Color.WHITE, true)
+        private val blanco = tipo(10.5f, Color.WHITE)
+        private val valor = tipo(20f, azul, true)
+        private var numero = 0
+        private var y = TOP
+        private var detalle = false
+        private var paginaAbierta = false
+        private var muestraActual: Long? = null
+        private lateinit var pagina: PdfDocument.Page
+        private val canvas: Canvas get() = pagina.canvas
 
-        fun dibujarPieDePagina() {
-            canvas.drawLine(MARGIN, FOOTER_Y - 14f, PAGE_WIDTH - MARGIN, FOOTER_Y - 14f, dividerPaint)
-            canvas.drawText(
-                "AquaTraz · Reporte académico con datos sintéticos",
-                MARGIN,
-                FOOTER_Y,
-                mutedPaint
-            )
-            canvas.drawText(
-                "Página $pageNumber",
-                PAGE_WIDTH - MARGIN - 48f,
-                FOOTER_Y,
-                mutedPaint
-            )
-        }
+        fun dibujar(muestras: List<Muestra>, centro: String, periodo: String, estado: String, densidad: Double) {
+            abrirPagina()
+            encabezado("Resumen del reporte")
+            indicadores(muestras.size, muestras.sumOf { it.conteo.toLong() }, densidad)
+            encabezado("Filtros aplicados")
+            parrafo("Centro: $centro", cuerpo)
+            parrafo("Período: $periodo", cuerpo)
+            parrafo("Estado de revisión: $estado", cuerpo)
+            if (esDemo) parrafo("Exportación en modo Demo. Puede contener datos sintéticos.", etiqueta)
+            y += 12f
 
-        fun nuevaPagina() {
-            dibujarPieDePagina()
-            pdf.finishPage(page)
-            pageNumber++
-            page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
-            canvas = page.canvas
-            y = 44f
-        }
-
-        // Cabecera
-        canvas.drawText("AquaTraz - Reporte de Muestras", MARGIN, y, titlePaint)
-        y += 18f
-        canvas.drawText("ALDEMAR SpA · Emitido: ${sdfFecha.format(Date())}", MARGIN, y, subtitlePaint)
-        y += 14f
-        canvas.drawText(
-            "Filtros: Centro=$filtroCentro | Período=$filtroPeriodo | Estado=$filtroEstado",
-            MARGIN,
-            y,
-            subtitlePaint
-        )
-        y += 14f
-        canvas.drawText(
-            "Resumen: ${muestras.size} muestra(s) | ${muestras.sumOf { it.conteo }} individuos | Densidad prom.: ${"%.1f".format(Locale.US, densidadPromedio)} ind/m",
-            MARGIN,
-            y,
-            sectionPaint
-        )
-        y += 12f
-        canvas.drawLine(MARGIN, y, PAGE_WIDTH - MARGIN, y, dividerPaint)
-        y += 18f
-
-        if (muestras.isEmpty()) {
-            canvas.drawText("No hay muestras que coincidan con los filtros seleccionados.", MARGIN, y, bodyPaint)
-        } else {
-            muestras.forEachIndexed { index, m ->
-                val obsTexto = m.observaciones.ifBlank { "Sin observaciones" }
-                val obsLineas = dividirEnLineas("Obs.: $obsTexto", 88)
-                val bloqueAlto = 44f + (obsLineas.size * 12f) + 10f
-
-                if (y + bloqueAlto > FOOTER_Y - 20f) {
-                    nuevaPagina()
-                }
-
-                val idCorto = m.uuid.take(8).uppercase(Locale.US)
-                val fechaTxt = sdfFecha.format(Date(m.fechaHora))
-                canvas.drawText(
-                    "${index + 1}. ID: #${m.id} ($idCorto) · Estado: ${m.estado.etiqueta} · Fecha: $fechaTxt",
-                    MARGIN,
-                    y,
-                    sectionPaint
-                )
-                y += 14f
-                canvas.drawText(
-                    "Centro: ${m.centro} | ${m.tren} | ${m.linea} | Longitud/Tramo: ${m.tramoCm} cm | Conteo: ${m.conteo} ind.",
-                    MARGIN + 6f,
-                    y,
-                    bodyPaint
-                )
-                y += 13f
-                obsLineas.forEach { linea ->
-                    canvas.drawText(linea, MARGIN + 6f, y, mutedPaint)
-                    y += 12f
-                }
-                y += 4f
-                canvas.drawLine(MARGIN, y, PAGE_WIDTH - MARGIN, y, dividerPaint)
+            if (muestras.isNotEmpty()) {
+                encabezado("Estados de revisión")
+                val estados = muestras.groupingBy { it.estado }.eachCount()
+                parrafo(Estado.entries.joinToString("  /  ") { "${it.etiqueta}: ${estados[it] ?: 0}" }, cuerpo)
                 y += 12f
+                reserva(23f + altoNecesario(campos(muestras.first())))
+                detalle = true
+                encabezado("Detalle de muestras")
+                muestras.forEach(::registro)
+            } else {
+                encabezado("Detalle de muestras")
+                parrafo("No hay muestras que coincidan con los filtros seleccionados.", cuerpo)
+            }
+            cerrarPagina()
+        }
+
+        private fun indicadores(cantidad: Int, individuos: Long, densidad: Double) {
+            reserva(64f)
+            val kpis = listOf(
+                "Muestras" to cantidad.toString(),
+                "Individuos" to individuos.toString(),
+                "Densidad media (ind/m)" to String.format(Locale.US, "%.1f", densidad)
+            )
+            val ancho = (ANCHO - 16f) / 3f
+            kpis.forEachIndexed { i, (nombre, cifra) ->
+                val x = MARGEN + i * (ancho + 8f)
+                caja(x, y, x + ancho, y + 54f, papel)
+                caja(x, y, x + ancho, y + 2f, azul)
+                canvas.drawText(nombre, x + 10f, y + 17f, etiqueta)
+                canvas.drawText(cifra, x + 10f, y + 42f, valor)
+            }
+            y += 65f
+        }
+
+        private fun campos(m: Muestra): List<String> = buildList {
+            add("Fecha y hora: ${fecha.format(Date(m.fechaHora))}")
+            add("Centro: ${m.centro}")
+            add("Tren: ${m.tren}  /  Línea: ${m.linea}")
+            add("Tramo: ${m.tramoCm} cm  /  Conteo total: ${m.conteo} ind.")
+            add("Operador: ${m.operador}")
+            if (m.uuid.isNotBlank()) add("UUID: ${m.uuid}")
+            add("Observaciones: ${m.observaciones.ifBlank { "Sin observaciones" }}")
+            if (m.comentarioSupervisor.isNotBlank()) add("Revisión del supervisor: ${m.comentarioSupervisor}")
+        }
+
+        private fun altoNecesario(datos: List<String>): Float {
+            val alto = 42f + datos.sumOf { lineas(it, cuerpo, ANCHO - 20).size + 0.2 } * INTERLINEA
+            return if (alto <= 590) alto.toFloat() else 54f
+        }
+
+        private fun registro(m: Muestra) {
+            val datos = campos(m)
+            reserva(altoNecesario(datos))
+            muestraActual = m.id
+            caja(MARGEN, y, DERECHA, y + 30f, papel)
+            caja(MARGEN, y, MARGEN + 3f, y + 30f, azul)
+            canvas.drawText("Muestra #${m.id}", MARGEN + 10f, y + 19f, seccion)
+            derecha("Revisión: ${m.estado.etiqueta}", DERECHA - 10f, y + 19f, etiqueta)
+            y += 34f
+            datos.forEach { parrafo(it, cuerpo, sangria = 10f) }
+            muestraActual = null
+            y += 8f
+        }
+
+        private fun encabezado(texto: String) {
+            reserva(35f)
+            canvas.drawText(texto, MARGEN, y + 13f, seccion)
+            y += 23f
+        }
+
+        private fun parrafo(texto: String, tipo: TextPaint, sangria: Float = 0f) {
+            val ancho = ANCHO - sangria * 2
+            lineas(texto, tipo, ancho).forEach { parte ->
+                reserva(INTERLINEA)
+                canvas.drawText(parte, MARGEN + sangria, y + 11f, tipo)
+                y += INTERLINEA
+            }
+            y += 3f
+        }
+
+        private fun reserva(alto: Float) {
+            if (y + alto <= LIMITE) return
+            cerrarPagina()
+            abrirPagina()
+        }
+
+        private fun abrirPagina() {
+            numero++
+            pagina = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, numero).create())
+            paginaAbierta = true
+            canvas.drawColor(Color.WHITE)
+            val primera = numero == 1
+            val alto = if (primera) 106f else 68f
+            caja(MARGEN, TOP, DERECHA, TOP + alto, marino)
+            caja(MARGEN, TOP + alto - 4f, DERECHA, TOP + alto, azul)
+            canvas.drawText("AquaTraz  /  ALDEMAR SpA", MARGEN + 16f, TOP + 24f, blanco)
+            canvas.drawText("Reporte de muestras", MARGEN + 16f, TOP + (if (primera) 57f else 51f), titulo)
+            if (primera) canvas.drawText("Emitido el ${fecha.format(emitido)}", MARGEN + 16f, TOP + 83f, blanco)
+            y = TOP + alto + 15f
+            if (detalle) {
+                encabezado("Detalle de muestras")
+                muestraActual?.let { parrafo("Muestra #$it (continuación)", etiqueta) }
             }
         }
 
-        dibujarPieDePagina()
-        pdf.finishPage(page)
-
-        FileOutputStream(archivoPdf).use { out ->
-            pdf.writeTo(out)
+        private fun cerrarPagina() {
+            caja(MARGEN, 793f, DERECHA, 794f, linea)
+            val pie = if (esDemo) "AquaTraz · ALDEMAR SpA · Exportación Demo" else "AquaTraz · ALDEMAR SpA"
+            canvas.drawText(pie, MARGEN, 810f, etiqueta)
+            derecha("Página $numero", DERECHA, 810f, etiqueta)
+            pdf.finishPage(pagina)
+            paginaAbierta = false
         }
-        pdf.close()
 
-        return archivoPdf
-    }
-
-    private fun dividirEnLineas(texto: String, maxChars: Int): List<String> {
-        val limpio = texto.replace("\n", " ").trim()
-        if (limpio.length <= maxChars) return listOf(limpio)
-        val resultado = mutableListOf<String>()
-        var inicio = 0
-        while (inicio < limpio.length) {
-            val fin = (inicio + maxChars).coerceAtMost(limpio.length)
-            resultado.add(limpio.substring(inicio, fin))
-            inicio = fin
+        fun terminar() {
+            if (paginaAbierta) pdf.finishPage(pagina)
         }
-        return resultado
+
+        private fun derecha(texto: String, x: Float, base: Float, tipo: TextPaint) {
+            canvas.drawText(texto, x - tipo.measureText(texto), base, tipo)
+        }
+
+        private fun caja(x: Float, arriba: Float, derecha: Float, abajo: Float, color: Int) {
+            pincel.color = color
+            canvas.drawRect(x, arriba, derecha, abajo, pincel)
+        }
+
+        private fun tipo(tamano: Float, color: Int, negrita: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = tamano
+            this.color = color
+            typeface = if (negrita) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+
+        private fun lineas(texto: String, paint: TextPaint, ancho: Float): List<String> {
+            val layout = StaticLayout.Builder.obtain(texto, 0, texto.length, paint, ancho.toInt())
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+                .build()
+            return List(layout.lineCount) {
+                texto.substring(layout.getLineStart(it), layout.getLineEnd(it)).trimEnd()
+            }
+        }
+
+        companion object {
+            private const val MARGEN = 36f
+            private const val TOP = 34f
+            private const val DERECHA = 559f
+            private const val ANCHO = DERECHA - MARGEN
+            private const val LIMITE = 778f
+            private const val INTERLINEA = 15f
+        }
     }
 }

@@ -59,19 +59,12 @@ fun MarineScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Waves,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Condiciones Marinas Referenciales",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Open-Meteo Marine", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Condiciones marinas", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Estimación para la zona de referencia", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
 
             Selector(
@@ -83,7 +76,7 @@ fun MarineScreen(
             )
 
             AquaTrazButton(
-                text = if (vm.cargando) "Consultando Open-Meteo..." else "Actualizar Condiciones",
+                text = if (vm.cargando) "Consultando Open-Meteo..." else "Actualizar estimación",
                 icono = Icons.Default.Refresh,
                 onClick = { vm.cargarCondicionActual() },
                 enabled = !vm.cargando
@@ -113,7 +106,7 @@ fun MarineScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Sin conexión o error de consulta",
+                            text = "No se pudo consultar la estimación",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
@@ -136,7 +129,7 @@ fun MarineScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MarineMetricCard(
-                        titulo = "Temp. Superficial",
+                        titulo = "Temperatura superficial",
                         valor = data.temperaturaMarC?.let {
                             "${"%.1f".format(Locale.US, it)} °C"
                         } ?: "N/D",
@@ -144,7 +137,7 @@ fun MarineScreen(
                         modifier = Modifier.weight(1f)
                     )
                     MarineMetricCard(
-                        titulo = "Altura Oleaje",
+                        titulo = "Altura de ola",
                         valor = data.alturaOlaM?.let {
                             "${"%.2f".format(Locale.US, it)} m"
                         } ?: "N/D",
@@ -154,7 +147,7 @@ fun MarineScreen(
                 }
 
                 MarineMetricCard(
-                    titulo = "Período de Oleaje",
+                    titulo = "Período de ola",
                     valor = data.periodoOlaSeg?.let {
                         "${"%.1f".format(Locale.US, it)} s"
                     } ?: "N/D",
@@ -165,7 +158,7 @@ fun MarineScreen(
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -173,7 +166,7 @@ fun MarineScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Detalle de Referencia",
+                            text = "Ubicación y hora",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -200,7 +193,7 @@ fun MarineScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Fecha/hora API: ${data.fechaHoraConsulta}",
+                                text = "Hora de referencia: ${data.fechaHoraConsulta}",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -225,7 +218,7 @@ fun MarineScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Datos marinos estimados obtenidos desde Open-Meteo Marine API. Son únicamente referenciales y no corresponden a mediciones directas del centro de cultivo.",
+                        text = "Estimaciones de Open-Meteo. Las mediciones del centro pueden diferir.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -245,7 +238,7 @@ private fun MarineMetricCard(
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

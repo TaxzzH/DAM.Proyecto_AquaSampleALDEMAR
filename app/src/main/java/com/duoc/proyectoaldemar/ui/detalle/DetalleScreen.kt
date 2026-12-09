@@ -1,20 +1,15 @@
 package com.duoc.proyectoaldemar.ui.detalle
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +24,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,21 +41,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazButton
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazHeader
 import com.duoc.proyectoaldemar.ui.componentes.AquaTrazScreen
 import com.duoc.proyectoaldemar.ui.componentes.Campo
 import com.duoc.proyectoaldemar.ui.componentes.EstadoBadge
+import com.duoc.proyectoaldemar.ui.componentes.VisorFotoConteo
 import com.duoc.proyectoaldemar.ui.componentes.fecha
 import com.duoc.proyectoaldemar.util.Fotos
 import com.duoc.proyectoaldemar.util.Reglas
@@ -73,7 +66,6 @@ fun DetalleScreen(
     val m = vm.muestra
     val usuario = Sesion.usuario
     var comentario by remember { mutableStateOf("") }
-    var fotoSize by remember { mutableStateOf(IntSize.Zero) }
 
     AquaTrazScreen {
         AquaTrazHeader()
@@ -81,7 +73,8 @@ fun DetalleScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (m == null) {
-            Text("Cargando información de muestra...", style = MaterialTheme.typography.bodyLarge)
+            CircularProgressIndicator()
+            Text("Cargando muestra…", style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedButton(onClick = onVolver) { Text("Volver") }
             return@AquaTrazScreen
@@ -97,10 +90,10 @@ fun DetalleScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Tarjeta Hero
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            OutlinedCard(
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -111,7 +104,8 @@ fun DetalleScreen(
                     ) {
                         Text(
                             text = "Muestra #${m.id}",
-                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -124,7 +118,7 @@ fun DetalleScreen(
                         Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "${m.centro} · Tren ${m.tren} · Línea ${m.linea}",
+                            text = "${m.centro} · ${m.tren} · ${m.linea}",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -152,15 +146,15 @@ fun DetalleScreen(
             }
 
             // Tarjeta de Datos de Terreno
-            Card(
-                shape = RoundedCornerShape(16.dp),
+            OutlinedCard(
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Datos de Terreno y Conteo",
+                        text = "Resultados del muestreo",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -172,7 +166,7 @@ fun DetalleScreen(
                             Text("${m.tramoCm} cm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Column {
-                            Text("Conteo Individuos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Individuos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${m.conteo} ind", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
                         Column {
@@ -181,9 +175,10 @@ fun DetalleScreen(
                         }
                     }
 
+                    Text("Sincronización: ${m.estadoSincronizacion.etiqueta}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val manualMostrar = if (m.conteoManual == 0 && m.conteoAsistido == 0) m.conteo else m.conteoManual
                     Text(
-                        text = "• Desglose: Manual $manualMostrar ind | Asistido ${m.conteoAsistido} ind",
+                        text = "Desglose: Manual $manualMostrar ind | Asistido ${m.conteoAsistido} ind",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -212,57 +207,24 @@ fun DetalleScreen(
 
             // Fotografía
             Fotos.resolverFuenteFoto(m.fotoLocalPath, m.fotoUrlRemota, m.fotoPath)?.let { fotoPath ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
+                OutlinedCard(
+                    shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Fotografía Registrada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Evidencia fotográfica", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .onSizeChanged { fotoSize = it }
-                        ) {
-                            AsyncImage(
-                                model = Fotos.cargarModeloFoto(fotoPath),
-                                contentDescription = "Foto Muestra con marcas de conteo",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                            vm.marcas.forEach { marca ->
-                                Box(
-                                    modifier = Modifier
-                                        .offset {
-                                            val markerRadius = 12.dp.roundToPx()
-                                            val maxX = (fotoSize.width - markerRadius * 2).coerceAtLeast(0)
-                                            val maxY = (fotoSize.height - markerRadius * 2).coerceAtLeast(0)
-                                            IntOffset(
-                                                ((marca.xNorm * fotoSize.width).toInt() - markerRadius).coerceIn(0, maxX),
-                                                ((marca.yNorm * fotoSize.height).toInt() - markerRadius).coerceIn(0, maxY)
-                                            )
-                                        }
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = marca.orden.toString(),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
+                        VisorFotoConteo(
+                            fotoPath = fotoPath,
+                            marcas = vm.marcas,
+                            descripcion = "Foto de la muestra con marcas de conteo",
+                            modifier = Modifier.fillMaxWidth().height(220.dp)
+                        )
                         if (m.conteoAsistido > 0 || vm.marcas.isNotEmpty()) {
                             Text(
-                                text = "Conteo asistido: ${m.conteoAsistido} ind (${vm.marcas.size} marcas en foto)",
+                                text = "Marcas en la foto: ${vm.marcas.size}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 6.dp)
@@ -297,10 +259,10 @@ fun DetalleScreen(
 
             // Acciones Supervisor
             if (usuario != null && Reglas.puedeRevisar(usuario, m)) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
+                OutlinedCard(
+                    shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -346,7 +308,7 @@ fun DetalleScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))

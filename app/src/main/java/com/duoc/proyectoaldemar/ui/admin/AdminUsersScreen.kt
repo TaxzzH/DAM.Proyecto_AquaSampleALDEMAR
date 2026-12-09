@@ -1,6 +1,8 @@
 package com.duoc.proyectoaldemar.ui.admin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,10 +59,10 @@ fun AdminUsersScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Gestión de Usuarios",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "Usuarios y roles",
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -71,7 +73,7 @@ fun AdminUsersScreen(
                 )
             }
             TextButton(onClick = onVolver) {
-                Text("← Volver")
+                Text("Volver")
             }
         }
 
@@ -110,7 +112,7 @@ fun AdminUsersScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Usuarios Registrados (${vm.usuariosFiltrados.size})",
+                text = "Resultados (${vm.usuariosFiltrados.size})",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -132,7 +134,7 @@ fun AdminUsersScreen(
             }
         } else if (vm.usuariosFiltrados.isEmpty()) {
             Text(
-                text = "No se encontraron usuarios.",
+                text = if (vm.filtroTexto.isBlank()) "No hay usuarios para mostrar." else "No hay coincidencias para esta búsqueda.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 modifier = Modifier.padding(vertical = 16.dp)
@@ -222,21 +224,17 @@ private fun TarjetaUsuarioAdmin(
     usuario: UsuarioAdminItem,
     onCambiarRol: () -> Unit
 ) {
-    val isDark = com.duoc.proyectoaldemar.ui.theme.ThemePreferences.esModoOscuroActivo()
-    val colorBadge = when (usuario.rol) {
-        Rol.ADMINISTRADOR_ACADEMICO -> if (isDark) Color(0xFFE9D5FF) else Color(0xFF6A1B9A)
-        Rol.SUPERVISOR -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0077B6)
-        Rol.ANALISTA -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF00897B)
-        Rol.OPERADOR -> if (isDark) Color(0xFF7DD3FC) else Color(0xFF0288D1)
-        Rol.EN_ESPERA -> if (isDark) Color(0xFFFB923C) else Color(0xFFE65100)
-    }
+    val colores = MaterialTheme.colorScheme
+    val enEspera = usuario.rol == Rol.EN_ESPERA
+    val colorBadge = if (enEspera) colores.onSecondaryContainer else colores.onPrimaryContainer
+    val fondoBadge = if (enEspera) colores.secondaryContainer else colores.primaryContainer
 
-    Card(
+    OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, colores.outlineVariant)
     ) {
         Row(
             modifier = Modifier
@@ -259,11 +257,11 @@ private fun TarjetaUsuarioAdmin(
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
-                        .background(colorBadge.copy(alpha = 0.15f), shape = RoundedCornerShape(4.dp))
+                        .background(fondoBadge, shape = RoundedCornerShape(4.dp))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = usuario.rol.etiqueta,
+                        text = if (enEspera) "Pendiente de activación" else usuario.rol.etiqueta,
                         style = MaterialTheme.typography.labelSmall,
                         color = colorBadge,
                         fontWeight = FontWeight.Bold
@@ -272,7 +270,7 @@ private fun TarjetaUsuarioAdmin(
             }
 
             TextButton(onClick = onCambiarRol) {
-                Text("Cambiar Rol")
+                Text("Cambiar rol")
             }
         }
     }

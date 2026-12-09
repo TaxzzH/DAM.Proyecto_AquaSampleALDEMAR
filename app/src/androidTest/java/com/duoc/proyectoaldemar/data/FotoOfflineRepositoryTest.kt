@@ -302,6 +302,31 @@ class FotoOfflineRepositoryTest {
         }
     }
 
+    @Test
+    fun guardaYRecuperaConteoCombinadoConSusMarcas() = runBlocking {
+        val db = nuevaBase()
+        val foto = foto("conteo")
+        try {
+            val original = muestra(9, foto.absolutePath, Estado.BORRADOR)
+                .copy(conteo = 27, conteoManual = 20, conteoAsistido = 7)
+            val marcas = (1..7).map {
+                MarcaConteo(muestraUuid = original.uuid, xNorm = it / 10.0, yNorm = 0.5, orden = it)
+            }
+            val repo = repositorio(db, mutableListOf())
+            repo.guardarConMarcas(original, marcas)
+
+            val guardada = requireNotNull(repo.obtener(original.id))
+            assertEquals(27, guardada.conteo)
+            assertEquals(20, guardada.conteoManual)
+            assertEquals(7, guardada.conteoAsistido)
+            assertEquals(foto.absolutePath, guardada.fotoLocalPath)
+            assertEquals(marcas, repo.obtenerMarcas(guardada.uuid).map { it.copy(id = 0) })
+        } finally {
+            foto.delete()
+            db.close()
+        }
+    }
+
     private fun nuevaBase() = Room.inMemoryDatabaseBuilder(
         InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java
     ).allowMainThreadQueries().build()

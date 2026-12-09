@@ -14,6 +14,7 @@ import com.duoc.proyectoaldemar.data.SyncOwnership
 import com.duoc.proyectoaldemar.data.worker.SyncWorker
 import com.duoc.proyectoaldemar.model.Formulario
 import com.duoc.proyectoaldemar.model.MarcaConteo
+import com.duoc.proyectoaldemar.model.MAX_CONTEO_MUESTRA
 import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Fotos
 import com.duoc.proyectoaldemar.util.Reglas
@@ -49,8 +50,8 @@ class MuestraFormViewModel(app: Application, handle: SavedStateHandle) : Android
         if (id != 0L) {
             viewModelScope.launch {
                 repo.obtener(id)?.let { muestra ->
-                    f = Formulario.desde(muestra)
                     marcas = repo.obtenerMarcas(muestra.uuid)
+                    f = Formulario.desde(muestra)
                 }
             }
         } else {
@@ -134,33 +135,17 @@ class MuestraFormViewModel(app: Application, handle: SavedStateHandle) : Android
     }
 
     fun sumarConteo(delta: Int) {
-        val actualManual = f.conteoManual.toLongOrNull()
-        if (actualManual == null) {
-            // Si el contenido actual no es numérico, se conserva sin sobrescribir el texto inválido
-            return
-        }
-        val nuevoLong = actualManual + delta.toLong()
-        if (nuevoLong !in 0L..5000L) {
-            // No permite superar 5000 ni valores negativos
-            return
-        }
-        f = f.copy(conteoManual = nuevoLong.toInt().toString())
+        val actualManual = f.conteoManual.toIntOrNull() ?: return
+        val nuevo = actualManual.toLong() + delta
+        if (nuevo !in 0L..MAX_CONTEO_MUESTRA.toLong()) return
+        val actualizado = f.copy(conteoManual = nuevo.toString())
+        if (actualizado.totalCalculado != null) f = actualizado
     }
 
     fun actualizarMarcas(nuevasMarcas: List<MarcaConteo>, nuevoConteoAsistido: Int? = null) {
         marcas = nuevasMarcas
         val asistido = (nuevoConteoAsistido ?: nuevasMarcas.size).coerceIn(0, 5000)
         f = f.copy(conteoAsistido = asistido.toString())
-    }
-
-    /** Aplica el resultado del conteo asistido directamente en Conteo Manual sin duplicar totales. */
-    fun aplicarConteoAsistidoEnManual(nuevasMarcas: List<MarcaConteo>, nuevoConteo: Int) {
-        marcas = nuevasMarcas
-        val total = nuevoConteo.coerceIn(0, 5000)
-        f = f.copy(
-            conteoManual = total.toString(),
-            conteoAsistido = "0"
-        )
     }
 
     /** enviar = false guarda borrador; enviar = true exige datos completos y fotografía. */
