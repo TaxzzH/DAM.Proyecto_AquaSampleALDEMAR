@@ -46,5 +46,5 @@ data class Muestra(
     val comentarioSupervisor: String = "",
     val sincronizada: Boolean = false,
     val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
-    val propietarioInsforgeId: String? = null
+    val propietarioSupabaseId: String? = null
 )

@@ -1,13 +1,11 @@
 package com.duoc.proyectoaldemar.data.remote
 
-import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SupabaseProvider
 import com.duoc.proyectoaldemar.model.MuestraDto
-import dev.insforge.database.database
-import dev.insforge.storage.storage
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.buildJsonArray
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
@@ -26,11 +24,10 @@ sealed interface ApiResult {
     data class PermanentError(val message: String) : ApiResult
 }
 
-class InsforgeMuestraApi {
+class SupabaseMuestraApi {
 
     /**
-     * Sube el archivo de imagen al bucket de InsForge Storage 'muestras' (si existe y la foto no es nula).
-     * Retorna UploadResult con el estado específico (éxito, error transitorio o permanente).
+     * Sube el archivo de imagen al bucket de Supabase Storage 'muestras'.
      */
     suspend fun subirFotografia(fotoPathLocal: String?, uuidMuestra: String): UploadResult = withContext(Dispatchers.IO) {
         if (fotoPathLocal.isNullOrBlank()) {
@@ -53,13 +50,17 @@ class InsforgeMuestraApi {
 
         return@withContext try {
             val bytes = archivo.readBytes()
-            val res = InsforgeProvider.client.storage.from(bucketNombre)
-                .upload(nombreRemoto, bytes)
-            val url = res.url
+            val bucket = SupabaseProvider.client.storage.from(bucketNombre)
+
+            bucket.upload(path = nombreRemoto, data = bytes) {
+                upsert = true
+            }
+
+            val url = bucket.publicUrl(nombreRemoto)
             if (url.isNotBlank() && (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true))) {
                 UploadResult.Success(url)
             } else {
-                UploadResult.PermanentError("Respuesta de InsForge Storage no retornó una URL remota válida")
+                UploadResult.PermanentError("Supabase Storage no retornó una URL remota válida")
             }
         } catch (e: Exception) {
             if (esErrorDeRed(e)) {
@@ -71,25 +72,22 @@ class InsforgeMuestraApi {
     }
 
     /**
-     * Envía una muestra a la tabla remota 'muestras' de InsForge.
-     * Retorna ApiResult especificando éxito o tipo de fallo.
+     * Envía una muestra a la tabla remota 'muestras' de Supabase (upsert maneja insert o update).
      */
     suspend fun enviarMuestra(dto: MuestraDto): ApiResult = withContext(Dispatchers.IO) {
-        val jsonObj = dto.toJsonObject()
         return@withContext try {
-            InsforgeProvider.client.database.from("muestras")
-                .insert(buildJsonArray { add(jsonObj) })
-                .execute<JsonElement>()
+            SupabaseProvider.client.postgrest["muestras"].upsert(dto)
             ApiResult.Success
         } catch (e: Exception) {
             if (esErrorDeRed(e)) {
                 ApiResult.TransientError(e)
             } else if (esErrorConflictoClaveDuplicada(e)) {
                 try {
-                    InsforgeProvider.client.database.from("muestras")
-                        .eq("id", dto.id)
-                        .update(jsonObj)
-                        .execute<JsonElement>()
+                    SupabaseProvider.client.postgrest["muestras"].update(dto) {
+                        filter {
+                            eq("id", dto.id)
+                        }
+                    }
                     ApiResult.Success
                 } catch (updateEx: Exception) {
                     if (esErrorDeRed(updateEx)) {
@@ -105,18 +103,13 @@ class InsforgeMuestraApi {
     }
 
     internal fun esErrorConflictoClaveDuplicada(e: Exception): Boolean {
-        if (esErrorDeRed(e)) {
-            return false
-        }
+        if (esErrorDeRed(e)) return false
 
         var current: Throwable? = e
         while (current != null) {
-            if (esErrorDeRed(current)) {
-                return false
-            }
+            if (esErrorDeRed(current)) return false
 
             val msg = current.message?.lowercase() ?: ""
-
             if (msg.contains("401") || msg.contains("403") || msg.contains("unauthorized") ||
                 msg.contains("forbidden") || msg.contains("500") || msg.contains("502") ||
                 msg.contains("503") || msg.contains("504")) {
@@ -129,10 +122,8 @@ class InsforgeMuestraApi {
                 msg.contains("already exists")) {
                 return true
             }
-
             current = current.cause
         }
-
         return false
     }
 

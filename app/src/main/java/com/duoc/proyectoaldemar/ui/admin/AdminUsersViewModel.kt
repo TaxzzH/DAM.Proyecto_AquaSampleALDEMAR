@@ -5,15 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SupabaseProvider
 import com.duoc.proyectoaldemar.demo.DemoUsuarios
 import com.duoc.proyectoaldemar.model.Rol
 import com.duoc.proyectoaldemar.model.Sesion
-import dev.insforge.database.database
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 data class UsuarioAdminItem(
@@ -38,8 +40,8 @@ class AdminUsersViewModel : ViewModel() {
             val query = filtroTexto.trim().lowercase()
             return usuarios.filter {
                 it.nombre.lowercase().contains(query) ||
-                it.email.lowercase().contains(query) ||
-                it.rol.etiqueta.lowercase().contains(query)
+                        it.email.lowercase().contains(query) ||
+                        it.rol.etiqueta.lowercase().contains(query)
             }
         }
 
@@ -67,17 +69,17 @@ class AdminUsersViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val rawResult = InsforgeProvider.client.database.from("usuarios")
-                    .select("*")
-                    .order("fecha_creacion", false)
-                    .executeRaw()
+                val rawResult = SupabaseProvider.client.postgrest["usuarios"]
+                    .select {
+                        order("fecha_creacion", Order.DESCENDING)
+                    }
+                    .decodeList<JsonObject>()
 
-                val lista = rawResult.mapNotNull { elemento ->
-                    val obj = elemento as? JsonObject ?: return@mapNotNull null
-                    val id = (obj["id"] as? JsonPrimitive)?.content ?: ""
-                    val email = (obj["email"] as? JsonPrimitive)?.content ?: ""
-                    val nombre = (obj["nombre"] as? JsonPrimitive)?.content ?: email.substringBefore("@")
-                    val rolTexto = (obj["rol"] as? JsonPrimitive)?.content
+                val lista = rawResult.map { obj ->
+                    val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val email = obj["email"]?.jsonPrimitive?.contentOrNull ?: ""
+                    val nombre = obj["nombre"]?.jsonPrimitive?.contentOrNull ?: email.substringBefore("@")
+                    val rolTexto = obj["rol"]?.jsonPrimitive?.contentOrNull
                     UsuarioAdminItem(
                         id = id,
                         email = email,
@@ -114,12 +116,13 @@ class AdminUsersViewModel : ViewModel() {
                     put("rol", nuevoRol.name)
                 }
 
-                InsforgeProvider.client.database.from("usuarios")
-                    .eq("id", usuario.id)
-                    .update(datosActualizar)
-                    .execute<JsonObject>()
+                SupabaseProvider.client.postgrest["usuarios"]
+                    .update(datosActualizar) {
+                        filter {
+                            eq("id", usuario.id)
+                        }
+                    }
 
-                // Actualizar estado local en memoria
                 usuarios = usuarios.map {
                     if (it.id == usuario.id) it.copy(rol = nuevoRol) else it
                 }

@@ -6,19 +6,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SupabaseProvider
 import com.duoc.proyectoaldemar.data.SyncOwnership
 import com.duoc.proyectoaldemar.data.worker.SyncWorker
 import com.duoc.proyectoaldemar.demo.DemoUsuarios
 import com.duoc.proyectoaldemar.model.Rol
 import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.model.Usuario
-import dev.insforge.auth.auth
-import dev.insforge.database.database
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -34,20 +35,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     // Permite alternar a modo demo si no hay conexión o para pruebas locales
     var esModoDemo by mutableStateOf(false)
 
-    /**
-     * Extrae el rol asignado al usuario desde los campos 'profile' o 'metadata' de InsForge como respaldo.
-     */
-    private fun extraerRolDeMetadatos(profile: Map<String, String?>?, metadata: Map<String, String?>?): Rol {
-        val rolString = profile?.get("rol")
-            ?: profile?.get("role")
-            ?: metadata?.get("rol")
-            ?: metadata?.get("role")
+    private fun extraerRolDeMetadatos(userMetadata: JsonObject?): Rol {
+        val rolString = userMetadata?.get("rol")?.jsonPrimitive?.contentOrNull
+            ?: userMetadata?.get("role")?.jsonPrimitive?.contentOrNull
 
         return Rol.desdeString(rolString)
     }
 
     /**
-     * Inicia sesión usando InsForge (por defecto) o Modo Demo según 'esModoDemo'.
+     * Inicia sesión usando Supabase (por defecto) o Modo Demo según 'esModoDemo'.
      */
     fun ingresar(onSuccess: () -> Unit) {
         val entrada = correo.trim()
@@ -61,8 +57,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             if (usuarioDemo != null) {
                 viewModelScope.launch {
                     try {
-                        InsforgeProvider.authStateMutex.withLock {
-                            InsforgeProvider.client.auth.signOut()
+                        SupabaseProvider.authStateMutex.withLock {
+                            SupabaseProvider.client.auth.signOut()
                             SyncWorker.cancelarSincronizacion(getApplication())
                             Sesion.usuario = usuarioDemo
                         }
@@ -83,39 +79,51 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             try {
-                val respuesta = InsforgeProvider.authStateMutex.withLock {
+                val userInfo = SupabaseProvider.authStateMutex.withLock {
                     SyncWorker.cancelarSincronizacion(getApplication())
                     Sesion.usuario = null
-                    InsforgeProvider.client.auth.signOut()
-                    InsforgeProvider.client.auth.signIn(email = entrada, password = clave)
+                    SupabaseProvider.client.auth.signOut()
+                    SupabaseProvider.client.auth.signInWith(Email) {
+                        email = entrada
+                        password = clave
+                    }
+                    SupabaseProvider.client.auth.currentUserOrNull()
+                        ?: throw IllegalStateException("No se pudo obtener el usuario autenticado.")
                 }
 
-                // 1. Intentamos leer el rol desde la tabla 'public.usuarios'
+                // 1. Intentamos leer el rol y nombre desde la tabla 'public.usuarios'
                 var rolAsignado: Rol? = null
+                var nombreTabla: String? = null
                 try {
-                    val rawResult = InsforgeProvider.client.database.from("usuarios")
-                        .eq("id", respuesta.user.id)
-                        .executeRaw()
+                    val registro = SupabaseProvider.client.postgrest["usuarios"]
+                        .select {
+                            filter {
+                                eq("id", userInfo.id)
+                            }
+                        }
+                        .decodeSingleOrNull<JsonObject>()
 
-                    val primerElemento = rawResult.firstOrNull() as? JsonObject
-                    val rolTexto = (primerElemento?.get("rol") as? JsonPrimitive)?.content
+                    val rolTexto = registro?.get("rol")?.jsonPrimitive?.contentOrNull
                     if (!rolTexto.isNullOrBlank()) {
                         rolAsignado = Rol.desdeString(rolTexto)
                     }
+                    nombreTabla = registro?.get("nombre")?.jsonPrimitive?.contentOrNull
                 } catch (_: Exception) {
-                    // Si no se pudo consultar la tabla, usaremos los metadatos de autenticación
+                    // Si falla la lectura de tabla, usaremos los metadatos de autenticación
                 }
 
-                // 2. Si no se obtuvo de la tabla, extraerlo de profile/metadata
+                // 2. Si no se obtuvo de la tabla, extraerlo de userMetadata
                 if (rolAsignado == null) {
-                    rolAsignado = extraerRolDeMetadatos(respuesta.user.profile, respuesta.user.metadata)
+                    rolAsignado = extraerRolDeMetadatos(userInfo.userMetadata)
                 }
 
-                val nombreMostrar = respuesta.user.name?.takeIf { it.isNotBlank() }
+                val nombreMetadata = userInfo.userMetadata?.get("name")?.jsonPrimitive?.contentOrNull
+                val nombreMostrar = nombreTabla?.takeIf { it.isNotBlank() }
+                    ?: nombreMetadata?.takeIf { it.isNotBlank() }
                     ?: entrada.substringBefore("@").replaceFirstChar { it.uppercase() }
 
                 Sesion.usuario = Usuario(
-                    codigo = SyncOwnership.operadorAutenticado(respuesta.user.id),
+                    codigo = SyncOwnership.operadorAutenticado(userInfo.id),
                     nombre = nombreMostrar,
                     clave = "",
                     rol = rolAsignado
@@ -123,22 +131,22 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 SyncWorker.programarSincronizacion(getApplication())
                 onSuccess()
             } catch (e: Exception) {
-                error = e.localizedMessage ?: "No se pudo iniciar sesión en InsForge."
+                error = e.localizedMessage ?: "No se pudo iniciar sesión."
             } finally {
                 cargando = false
             }
         }
     }
 
-    /** Cierra la sesión local persistida por InsForge antes de volver al login. */
+    /** Cierra la sesión local persistida antes de volver al login. */
     fun cerrarSesion(onSuccess: () -> Unit) {
         if (cerrandoSesion) return
         cerrandoSesion = true
         viewModelScope.launch {
             try {
-                InsforgeProvider.authStateMutex.withLock {
+                SupabaseProvider.authStateMutex.withLock {
                     try {
-                        InsforgeProvider.client.auth.signOut()
+                        SupabaseProvider.client.auth.signOut()
                     } finally {
                         Sesion.usuario = null
                         SyncWorker.cancelarSincronizacion(getApplication())

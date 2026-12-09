@@ -2,7 +2,7 @@ package com.duoc.proyectoaldemar.data
 
 import androidx.room.withTransaction
 import com.duoc.proyectoaldemar.data.remote.ApiResult
-import com.duoc.proyectoaldemar.data.remote.InsforgeMuestraApi
+import com.duoc.proyectoaldemar.data.remote.SupabaseMuestraApi
 import com.duoc.proyectoaldemar.data.remote.UploadResult
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.EstadoSincronizacion
@@ -10,7 +10,7 @@ import com.duoc.proyectoaldemar.model.MarcaConteo
 import com.duoc.proyectoaldemar.model.Muestra
 import com.duoc.proyectoaldemar.model.MuestraDto
 import com.duoc.proyectoaldemar.model.aDto
-import dev.insforge.auth.auth
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -37,18 +37,18 @@ fun interface MuestraPhotoUploader {
     suspend fun subir(path: String, uuid: String): UploadResult
 }
 
-/** Único punto de acceso a los datos: Room (local) e InsForge (remoto). */
+/** Único punto de acceso a los datos: Room (local) y Supabase (remoto). */
 class MuestraRepository(
     private val dao: MuestraDao,
     private val api: SyncApi,
-    private val insforgeApi: InsforgeMuestraApi = InsforgeMuestraApi(),
+    private val supabaseApi: SupabaseMuestraApi = SupabaseMuestraApi(),
     private val marcaDao: MarcaConteoDao? = null,
     private val db: AppDatabase? = null,
     private val authenticatedUserId: () -> String? = {
-        InsforgeProvider.client.auth.currentSession.value?.user?.id
+        SupabaseProvider.client.auth.currentUserOrNull()?.id
     },
-    private val sender: MuestraSyncSender = MuestraSyncSender { dto -> insforgeApi.enviarMuestra(dto) },
-    private val photoUploader: MuestraPhotoUploader = MuestraPhotoUploader { path, uuid -> insforgeApi.subirFotografia(path, uuid) }
+    private val sender: MuestraSyncSender = MuestraSyncSender { dto -> supabaseApi.enviarMuestra(dto) },
+    private val photoUploader: MuestraPhotoUploader = MuestraPhotoUploader { path, uuid -> supabaseApi.subirFotografia(path, uuid) }
 ) {
     private val syncMutex = Mutex()
 
@@ -133,7 +133,7 @@ class MuestraRepository(
 
     private suspend fun sincronizarSegunPropietario(automatico: Boolean): SyncResultado =
         syncMutex.withLock {
-            InsforgeProvider.authStateMutex.withLock {
+            SupabaseProvider.authStateMutex.withLock {
                 // Captura la cuenta antes de consultar Room y la conserva durante todo el envío.
                 val userId = authenticatedUserId()
                 if (userId.isNullOrBlank()) return@withLock SyncResultado()
@@ -147,7 +147,7 @@ class MuestraRepository(
                     dao.porSincronizarTodo(userId)
                 }
                 ejecutarSincronizacion(candidatos.filter {
-                    SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioInsforgeId, userId)
+                    SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioSupabaseId, userId)
                 })
             }
         }

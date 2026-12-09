@@ -24,7 +24,7 @@ data class Formulario(
     val estado: Estado = Estado.BORRADOR,
     val comentarioSupervisor: String = "",
     val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
-    val propietarioInsforgeId: String? = null
+    val propietarioSupabaseId: String? = null
 ) {
     val totalCalculado: Int?
         get() {
@@ -77,7 +77,7 @@ data class Formulario(
             observaciones = observaciones.trim(),
             estado = estado,
             comentarioSupervisor = comentarioSupervisor,
-            propietarioInsforgeId = propietarioInsforgeId,
+            propietarioSupabaseId = propietarioSupabaseId,
             sincronizada = false,
             estadoSincronizacion = EstadoSincronizacion.PENDIENTE
         )
@@ -110,7 +110,7 @@ data class Formulario(
                 estado = m.estado,
                 comentarioSupervisor = m.comentarioSupervisor,
                 estadoSincronizacion = m.estadoSincronizacion,
-                propietarioInsforgeId = m.propietarioInsforgeId
+                propietarioSupabaseId = m.propietarioSupabaseId
             )
         }
     }

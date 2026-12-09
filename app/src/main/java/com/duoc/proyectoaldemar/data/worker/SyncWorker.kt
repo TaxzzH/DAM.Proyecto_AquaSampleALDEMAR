@@ -18,7 +18,7 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /**
- * Worker para ejecutar la sincronización automática de muestras pendientes hacia InsForge
+ * Worker para ejecutar la sincronización automática de muestras pendientes hacia Supabase
  * cuando el dispositivo cuenta con conexión a internet.
  */
 class SyncWorker(

@@ -44,8 +44,16 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // Insforge
-    implementation("dev.insforge:insforge-kotlin:0.1.7")
+    // Insforge (OBSOLETO)
+    // implementation("dev.insforge:insforge-kotlin:0.1.7")
+    // implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // Supabase
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.1.1"))
+    implementation("io.github.jan-tennert.supabase:auth-kt")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt")
+    implementation("io.github.jan-tennert.supabase:storage-kt")
+    implementation("io.ktor:ktor-client-okhttp:3.0.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     // Icons & Lifecycle

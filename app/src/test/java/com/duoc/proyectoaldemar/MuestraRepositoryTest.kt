@@ -1,7 +1,7 @@
 package com.duoc.proyectoaldemar
 
 import com.duoc.proyectoaldemar.data.TransientSyncException
-import com.duoc.proyectoaldemar.data.remote.InsforgeMuestraApi
+import com.duoc.proyectoaldemar.data.remote.SupabaseMuestraApi
 import com.duoc.proyectoaldemar.data.remote.UploadResult
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.EstadoSincronizacion
@@ -104,8 +104,8 @@ class MuestraRepositoryTest {
     }
 
     @Test
-    fun insforgeApi_pruebasDetalladasDeteccionDuplicados() {
-        val api = InsforgeMuestraApi()
+    fun supabaseApi_pruebasDetalladasDeteccionDuplicados() {
+        val api = SupabaseMuestraApi()
 
         val ex23505 = Exception("Database error code 23505: duplicate key value violates unique constraint")
         assertTrue(api.esErrorConflictoClaveDuplicada(ex23505))
@@ -133,7 +133,7 @@ class MuestraRepositoryTest {
 
     @Test
     fun subirFotografia_errorTransitorioRed() {
-        val api = InsforgeMuestraApi()
+        val api = SupabaseMuestraApi()
         val exc = UnknownHostException("Sin conexión")
         assertTrue(api.esErrorDeRed(exc))
         assertTrue(api.esErrorDeRed(IOException("Socket closed", exc)))
@@ -141,7 +141,7 @@ class MuestraRepositoryTest {
 
     @Test
     fun subirFotografia_errorPermanenteYArchivoInexistenteOVacio() = runBlocking {
-        val api = InsforgeMuestraApi()
+        val api = SupabaseMuestraApi()
         val res = api.subirFotografia("/ruta/totalmente/inexistente/foto.jpg", "uuid-123")
         assertTrue(res is UploadResult.PermanentError)
     }

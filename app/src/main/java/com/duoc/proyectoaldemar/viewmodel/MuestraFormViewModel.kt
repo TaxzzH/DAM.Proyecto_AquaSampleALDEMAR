@@ -9,7 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.duoc.proyectoaldemar.AquaSampleApp
-import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SupabaseProvider
 import com.duoc.proyectoaldemar.data.SyncOwnership
 import com.duoc.proyectoaldemar.data.worker.SyncWorker
 import com.duoc.proyectoaldemar.model.Formulario
@@ -19,7 +19,7 @@ import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Fotos
 import com.duoc.proyectoaldemar.util.Reglas
 import com.duoc.proyectoaldemar.util.Validador
-import dev.insforge.auth.auth
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -163,10 +163,10 @@ class MuestraFormViewModel(app: Application, handle: SavedStateHandle) : Android
                 onSuccess = { muestra ->
                     val propietario = SyncOwnership.propietarioAlGuardar(
                         esNueva = f.id == 0L,
-                        propietarioExistente = muestra.propietarioInsforgeId,
-                        userId = InsforgeProvider.client.auth.currentSession.value?.user?.id
+                        propietarioExistente = muestra.propietarioSupabaseId,
+                        userId = SupabaseProvider.client.auth.currentUserOrNull()?.id
                     )
-                    val conPropietario = muestra.copy(propietarioInsforgeId = propietario)
+                    val conPropietario = muestra.copy(propietarioSupabaseId = propietario)
                     repo.guardarConMarcas(conPropietario, marcas)
                     if (enviar) {
                         SyncWorker.programarSincronizacion(getApplication())

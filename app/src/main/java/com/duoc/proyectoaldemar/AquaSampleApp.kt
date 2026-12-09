@@ -5,7 +5,7 @@ import androidx.room.Room
 import com.duoc.proyectoaldemar.data.AppDatabase
 import com.duoc.proyectoaldemar.data.MuestraRepository
 import com.duoc.proyectoaldemar.data.crearSyncApi
-import com.duoc.proyectoaldemar.data.remote.InsforgeMuestraApi
+import com.duoc.proyectoaldemar.data.remote.SupabaseMuestraApi
 import com.duoc.proyectoaldemar.data.worker.SyncWorker
 
 /** Crea una sola vez el repositorio; los ViewModel lo toman de aquí. */
@@ -17,7 +17,7 @@ class AquaSampleApp : Application() {
         MuestraRepository(
             dao = db.muestraDao(),
             api = crearSyncApi(),
-            insforgeApi = InsforgeMuestraApi(),
+            supabaseApi = SupabaseMuestraApi(),
             marcaDao = db.marcaConteoDao(),
             db = db
         )

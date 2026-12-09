@@ -10,6 +10,6 @@ object SyncOwnership {
     fun propietarioAlGuardar(esNueva: Boolean, propietarioExistente: String?, userId: String?): String? =
         if (esNueva) userId?.takeIf { it.isNotBlank() } else propietarioExistente
 
-    fun perteneceAUsuarioAutenticado(propietarioInsforgeId: String?, userId: String?): Boolean =
-        !userId.isNullOrBlank() && propietarioInsforgeId == userId
+    fun perteneceAUsuarioAutenticado(propietarioSupabaseId: String?, userId: String?): Boolean =
+        !userId.isNullOrBlank() && propietarioSupabaseId == userId
 }

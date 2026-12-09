@@ -63,7 +63,7 @@ class PropiedadSyncRoomTest {
             assertEquals("Revisar evidencia", sample?.comentarioSupervisor)
             assertFalse(sample?.sincronizada ?: true)
             assertEquals(EstadoSincronizacion.ERROR, sample?.estadoSincronizacion)
-            assertNull(sample?.propietarioInsforgeId)
+            assertNull(sample?.propietarioSupabaseId)
 
             val marks = migrated.marcaConteoDao().obtenerPorMuestra("muestra-v4")
             assertEquals(1, marks.size)
@@ -79,7 +79,7 @@ class PropiedadSyncRoomTest {
             assertTrue(marksIndexes.any { it["name"] == "index_marcas_conteo_muestraUuid" })
 
             val ownerColumn = queryRows(sqlite, "PRAGMA table_info('muestras')")
-                .single { it["name"] == "propietarioInsforgeId" }
+                .single { it["name"] == "propietarioSupabaseId" }
             assertEquals(0L, ownerColumn["notnull"])
 
             val foreignKey = queryRows(sqlite, "PRAGMA foreign_key_list('marcas_conteo')")
@@ -94,7 +94,7 @@ class PropiedadSyncRoomTest {
                         uuid, fechaHora, centro, tren, linea, tramoCm, operador, conteo,
                         conteoManual, conteoAsistido, calibreMm, fotoPath, observaciones,
                         estado, comentarioSupervisor, sincronizada, estadoSincronizacion,
-                        propietarioInsforgeId
+                        propietarioSupabaseId
                     ) VALUES (
                         'muestra-v4', 1, 'Centro duplicado', 'Tren 1', 'Línea 1', 20,
                         'OP-01', 1, 1, 0, NULL, NULL, '', 'BORRADOR', '', 0,
@@ -204,7 +204,7 @@ class PropiedadSyncRoomTest {
         conteo = 8,
         estado = Estado.PENDIENTE,
         estadoSincronizacion = estadoSinc,
-        propietarioInsforgeId = owner
+        propietarioSupabaseId = owner
     )
 
     private fun muestraV4() = MuestraV4(

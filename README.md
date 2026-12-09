@@ -15,9 +15,15 @@
 
 ## 📋 Descripción del Proyecto
 
-**AquaTraz** es una aplicación móvil desarrollada en Android para optimizar los procesos de recolección, registro y trazabilidad de muestras de choritos de la empresa **ALDEMAR SpA**. El sistema reemplaza los flujos de registro manuales tradicionales por una solución digital moderna, rápida y estructurada.
+**AquaTraz** es una aplicación móvil desarrollada en Android para optimizar los procesos de recolección, 
+registro y trazabilidad de muestras de choritos de la empresa **ALDEMAR SpA**. El sistema reemplaza los 
+flujos de registro manuales tradicionales por una solución digital moderna, rápida y estructurada.
 
-Permite a los operadores en terreno capturar información de cultivo (centro, tren, línea, tramo, calibre y conteo), adjuntar evidencias fotográficas mediante **CameraX** o galería, realizar **conteo asistido manual** con marcas normalizadas sobre la fotografía, y trabajar en modalidad **offline-first** con sincronización automática en segundo plano mediante **WorkManager** e **InsForge**. Supervisores y analistas disponen de un **Dashboard Avanzado** con indicadores KPI, filtros dinámicos y gráficos analíticos interactivos.
+Permite a los operadores en terreno capturar información de cultivo (centro, tren, línea, tramo, calibre y conteo),
+adjuntar evidencias fotográficas mediante **CameraX** o galería, realizar **conteo asistido manual** con
+marcas normalizadas sobre la fotografía, y trabajar en modalidad **offline-first** con sincronización automática
+en segundo plano mediante **WorkManager** y **Supabase**. Supervisores y analistas disponen de un 
+**Dashboard Avanzado** con indicadores KPI, filtros dinámicos y gráficos analíticos interactivos.
 
 ---
 
@@ -29,7 +35,7 @@ Permite a los operadores en terreno capturar información de cultivo (centro, tr
 * **Selección desde Galería:** Soporte para adjuntar imágenes existentes con persistencia en el almacenamiento interno privado.
 * **Conteo Asistido sobre Fotografías:** Herramienta interactiva con zoom multitáctil ($1.0\times$ a $5.0\times$), paneo, marcas numeradas consecutivas con coordenadas normalizadas ($0.0$ a $1.0$), deshacer, borrar marca individual y ajuste manual del conteo final corregido.
 * **Persistencia Local Offline-First:** Base de datos **Room** como única fuente de verdad local, garantizando disponibilidad sin conexión a internet.
-* **Sincronización en Segundo Plano:** Sincronización automática con reintentos exponenciales mediante **WorkManager** y backend **InsForge**.
+* **Sincronización en Segundo Plano:** Sincronización automática con reintentos exponenciales mediante **WorkManager** y backend **Supabase**.
 * **Dashboard Avanzado con Indicadores KPI:** Tarjetas de resumen para Total de Muestras, Total de Individuos y Densidad Promedio (`ind/m`).
 * **Filtros Dinámicos Combinados:** Filtrado reactivo en tiempo real por Centro de cultivo, Estado de revisión (`Borrador`, `Pendiente`, `Observado`, `Corregido`, `Validado`) y Rango de fechas (*Todo*, *Últimos 7 días*, *Últimos 30 días*).
 * **Gráficos Estadísticos Nativos:**
@@ -41,17 +47,17 @@ Permite a los operadores en terreno capturar información de cultivo (centro, tr
 
 ## 🛠️ Tecnologías y Librerías
 
-| Tecnología | Propósito en el Proyecto | Versión |
-| :--- | :--- | :--- |
-| **Kotlin** | Lenguaje principal de desarrollo | `2.2.10` |
-| **Jetpack Compose** | Toolkit declarativo de UI (Material Design 3) | BOM `2026.02.01` |
+| Tecnología                      | Propósito en el Proyecto | Versión |
+|:--------------------------------| :--- | :--- |
+| **Kotlin**                      | Lenguaje principal de desarrollo | `2.2.10` |
+| **Jetpack Compose**             | Toolkit declarativo de UI (Material Design 3) | BOM `2026.02.01` |
 | **Android Gradle Plugin (AGP)** | Sistema de compilación y empaquetado | `9.4.1` |
-| **Room** | ORM de base de datos local y migraciones (v1 $\rightarrow$ v3) | `2.8.5` |
-| **CameraX** | Captura de fotografías integrada | `1.7.0` |
-| **WorkManager** | Sincronización asíncrona en segundo plano | `2.10.0` |
-| **Retrofit & Gson** | Consumo de servicios API REST | `2.11.0` |
-| **Coil** | Carga y caché asíncrona de imágenes | `2.7.0` |
-| **InsForge Kotlin SDK** | Integración con backend y almacenamiento | `0.1.7` |
+| **Room**                        | ORM de base de datos local y migraciones (v1 $\rightarrow$ v3) | `2.8.5` |
+| **CameraX**                     | Captura de fotografías integrada | `1.7.0` |
+| **WorkManager**                 | Sincronización asíncrona en segundo plano | `2.10.0` |
+| **Retrofit & Gson**             | Consumo de servicios API REST | `2.11.0` |
+| **Coil**                        | Carga y caché asíncrona de imágenes | `2.7.0` |
+| **Supabase Kotlin SDK**         | Integración con backend y almacenamiento | `0.1.7` |
 
 ---
 
@@ -73,7 +79,7 @@ com.duoc.proyectoaldemar/
 ## 🔄 Persistencia y Sincronización Offline-First
 
 1. **Almacenamiento Local:** Las muestras y marcas de conteo se almacenan de forma local en **Room**. Las fotografías capturadas se guardan en el directorio privado interno (`context.filesDir/fotos/`).
-2. **Sincronización:** Las muestras completadas (no borradores) se sincronizan con **InsForge** mediante `SyncWorker`, aplicando la estrategia `APPEND_OR_REPLACE` y reintentos exponenciales. Las marcas de conteo se preservan de forma robusta a nivel local.
+2. **Sincronización:** Las muestras completadas (no borradores) se sincronizan con **Supabase** mediante `SyncWorker`, aplicando la estrategia `APPEND_OR_REPLACE` y reintentos exponenciales. Las marcas de conteo se preservan de forma robusta a nivel local.
 
 ---
 

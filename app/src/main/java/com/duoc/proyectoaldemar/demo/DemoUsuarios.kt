@@ -5,7 +5,7 @@ import com.duoc.proyectoaldemar.model.Usuario
 
 /**
  * Modo Demo: Usuarios y autenticación local para pruebas sin conexión.
- * Separado del flujo de autenticación principal (InsForge).
+ * Separado del flujo de autenticación principal (Supabase).
  */
 object DemoUsuarios {
     val usuarios = mutableListOf(

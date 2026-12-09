@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.duoc.proyectoaldemar.model.MarcaConteo
 import com.duoc.proyectoaldemar.model.Muestra
 
-@Database(entities = [Muestra::class, MarcaConteo::class], version = 6, exportSchema = false)
+@Database(entities = [Muestra::class, MarcaConteo::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun muestraDao(): MuestraDao
     abstract fun marcaConteoDao(): MarcaConteoDao
@@ -18,7 +18,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_2_3,
             MIGRATION_3_4,
             MIGRATION_4_5,
-            MIGRATION_5_6
+            MIGRATION_5_6,
+            MIGRATION_6_7
         )
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -68,6 +69,12 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE muestras ADD COLUMN fotoUrlRemota TEXT")
                 db.execSQL("UPDATE muestras SET fotoUrlRemota = fotoPath WHERE lower(trim(fotoPath)) LIKE 'http://%' OR lower(trim(fotoPath)) LIKE 'https://%'")
                 db.execSQL("UPDATE muestras SET fotoLocalPath = fotoPath WHERE fotoPath IS NOT NULL AND TRIM(fotoPath) != '' AND lower(trim(fotoPath)) NOT LIKE 'http://%' AND lower(trim(fotoPath)) NOT LIKE 'https://%'")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE muestras RENAME COLUMN propietarioInsforgeId TO propietarioSupabaseId")
             }
         }
     }

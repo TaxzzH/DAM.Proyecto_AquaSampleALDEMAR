@@ -7,13 +7,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.duoc.proyectoaldemar.AquaSampleApp
-import com.duoc.proyectoaldemar.data.InsforgeProvider
+import com.duoc.proyectoaldemar.data.SupabaseProvider
 import com.duoc.proyectoaldemar.data.SyncOwnership
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.Muestra
 import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Reglas
-import dev.insforge.auth.auth
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -65,7 +66,7 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
     var mensaje by mutableStateOf("")
         private set
 
-    var usuarioInsforgeId by mutableStateOf(InsforgeProvider.client.auth.currentSession.value?.user?.id)
+    var usuarioSupabaseId by mutableStateOf(SupabaseProvider.client.auth.currentUserOrNull()?.id)
         private set
 
     val lista: List<Muestra>
@@ -97,17 +98,17 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
     val porSincronizarCount
         get() = todasLasMuestrasVisibles.count {
             it.estado != Estado.BORRADOR && !it.sincronizada &&
-                SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioInsforgeId, usuarioInsforgeId)
+                SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioSupabaseId, usuarioSupabaseId)
         }
     val soloLocalesCount
         get() = todasLasMuestrasVisibles.count {
-            it.estado != Estado.BORRADOR && !it.sincronizada && it.propietarioInsforgeId == null
+            it.estado != Estado.BORRADOR && !it.sincronizada && it.propietarioSupabaseId == null
         }
     val otraCuentaCount
         get() = todasLasMuestrasVisibles.count {
             it.estado != Estado.BORRADOR && !it.sincronizada &&
-                it.propietarioInsforgeId != null &&
-                !SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioInsforgeId, usuarioInsforgeId)
+                it.propietarioSupabaseId != null &&
+                !SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioSupabaseId, usuarioSupabaseId)
         }
 
     val hayFiltrosActivos: Boolean
@@ -165,8 +166,8 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            InsforgeProvider.client.auth.currentSession.collect { session ->
-                usuarioInsforgeId = session?.user?.id
+            SupabaseProvider.client.auth.sessionStatus.collect { status ->
+                usuarioSupabaseId = (status as? SessionStatus.Authenticated)?.session?.user?.id
             }
         }
         viewModelScope.launch {

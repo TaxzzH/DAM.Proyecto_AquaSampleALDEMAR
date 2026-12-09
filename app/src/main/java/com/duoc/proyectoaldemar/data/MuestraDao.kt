@@ -23,15 +23,15 @@ interface MuestraDao {
     suspend fun fotoLocalReferenciada(path: String): Boolean
 
     /** Devuelve las muestras para reintentos automáticos del Worker (excluye ERROR y SINCRONIZADA). */
-    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion IN ('PENDIENTE', 'EN_PROCESO') AND propietarioInsforgeId = :propietarioInsforgeId")
-    suspend fun porSincronizarParaWorker(propietarioInsforgeId: String): List<Muestra>
+    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion IN ('PENDIENTE', 'EN_PROCESO') AND propietarioSupabaseId = :propietarioSupabaseId")
+    suspend fun porSincronizarParaWorker(propietarioSupabaseId: String): List<Muestra>
 
     /** Devuelve las muestras para sincronización manual (incluye PENDIENTE, EN_PROCESO y ERROR). */
-    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion != 'SINCRONIZADA' AND propietarioInsforgeId = :propietarioInsforgeId")
-    suspend fun porSincronizarTodo(propietarioInsforgeId: String): List<Muestra>
+    @Query("SELECT * FROM muestras WHERE estado != 'BORRADOR' AND estadoSincronizacion != 'SINCRONIZADA' AND propietarioSupabaseId = :propietarioSupabaseId")
+    suspend fun porSincronizarTodo(propietarioSupabaseId: String): List<Muestra>
 
-    @Query("UPDATE muestras SET estadoSincronizacion = 'PENDIENTE', sincronizada = 0 WHERE estadoSincronizacion = 'ERROR' AND estado != 'BORRADOR' AND propietarioInsforgeId = :propietarioInsforgeId")
-    suspend fun rearmarErroresParaReintentoManual(propietarioInsforgeId: String)
+    @Query("UPDATE muestras SET estadoSincronizacion = 'PENDIENTE', sincronizada = 0 WHERE estadoSincronizacion = 'ERROR' AND estado != 'BORRADOR' AND propietarioSupabaseId = :propietarioSupabaseId")
+    suspend fun rearmarErroresParaReintentoManual(propietarioSupabaseId: String)
 
     @Query("UPDATE muestras SET estadoSincronizacion = :estadoSinc, sincronizada = :sincronizada WHERE uuid = :uuid")
     suspend fun actualizarEstadoSincronizacion(uuid: String, estadoSinc: EstadoSincronizacion, sincronizada: Boolean)

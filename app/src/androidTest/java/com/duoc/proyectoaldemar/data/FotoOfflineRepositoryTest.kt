@@ -352,7 +352,7 @@ class FotoOfflineRepositoryTest {
         fotoLocalPath = path,
         fotoUrlRemota = fotoUrlRemota,
         estado = estado,
-        propietarioInsforgeId = owner
+        propietarioSupabaseId = owner
     )
 
     private fun repositorio(

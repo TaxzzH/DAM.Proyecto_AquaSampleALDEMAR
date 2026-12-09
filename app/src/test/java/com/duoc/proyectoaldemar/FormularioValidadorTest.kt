@@ -23,19 +23,19 @@ class FormularioValidadorTest {
     fun identidadYPropietarioSeConservanAlCrearEditarEInspeccionarRegistroAntiguo() {
         val muestraNueva = Formulario(
             operador = "IF-temporal",
-            propietarioInsforgeId = "auth-123"
+            propietarioSupabaseId = "auth-123"
         ).aMuestra(Estado.BORRADOR).getOrThrow()
         assertEquals("IF-temporal", muestraNueva.operador)
-        assertEquals("auth-123", muestraNueva.propietarioInsforgeId)
+        assertEquals("auth-123", muestraNueva.propietarioSupabaseId)
 
         val formularioEditado = Formulario.desde(muestraNueva).copy(observaciones = "edición local")
         val muestraEditada = formularioEditado.aMuestra(Estado.BORRADOR).getOrThrow()
         assertEquals("IF-temporal", muestraEditada.operador)
-        assertEquals("auth-123", muestraEditada.propietarioInsforgeId)
+        assertEquals("auth-123", muestraEditada.propietarioSupabaseId)
 
-        val muestraAntigua = muestraEditada.copy(propietarioInsforgeId = null)
+        val muestraAntigua = muestraEditada.copy(propietarioSupabaseId = null)
         val formularioAntiguo = Formulario.desde(muestraAntigua)
-        assertNull(formularioAntiguo.propietarioInsforgeId)
+        assertNull(formularioAntiguo.propietarioSupabaseId)
         assertEquals("IF-temporal", formularioAntiguo.aMuestra(Estado.BORRADOR).getOrThrow().operador)
         assertTrue(Reglas.puedeEditar(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
         assertTrue(Reglas.esVisible(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
