@@ -170,12 +170,6 @@ fun HistoryScreen(
                         )
                     }
 
-                    Text(
-                        "${vm.centroSeleccionado} · ${vm.rangoFechaSeleccionado.etiqueta} · ${vm.estadoSeleccionado?.etiqueta ?: "Todos los estados"}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -187,7 +181,7 @@ fun HistoryScreen(
                         ) {
                             Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (mostrarFiltros) "Ocultar filtros" else "Filtros", style = MaterialTheme.typography.labelMedium)
+                            Text(if (mostrarFiltros) "Ocultar" else "Filtros", style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = {
@@ -207,8 +201,7 @@ fun HistoryScreen(
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Copiar", style = MaterialTheme.typography.labelMedium)
+
                         }
                         if (esAnalista) {
                             OutlinedButton(
@@ -482,11 +475,16 @@ fun HistoryScreen(
 
             // Botón para sincronizar
             item {
+                val usuarioSupabase = Sesion.usuario?.codigo?.startsWith("IF-") == true
                 AquaTrazButton(
-                    text = if (vm.cargando) "Sincronizando..." else "Sincronizar con Servidor ($porSincronizar)",
+                    text = when {
+                        vm.cargando -> "Sincronizando..."
+                        porSincronizar > 0 -> "Sincronizar con Servidor ($porSincronizar)"
+                        else -> "Actualizar desde Servidor"
+                    },
                     icono = Icons.Default.Sync,
                     onClick = { vm.sincronizar() },
-                    enabled = !vm.cargando && porSincronizar > 0
+                    enabled = !vm.cargando && usuarioSupabase
                 )
             }
 
@@ -584,7 +582,7 @@ fun KpiCard(
             containerColor = if (destacado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier
+        modifier = modifier.height(112.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

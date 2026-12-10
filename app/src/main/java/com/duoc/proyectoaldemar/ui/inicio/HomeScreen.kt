@@ -1,6 +1,7 @@
 package com.duoc.proyectoaldemar.ui.inicio
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,15 +16,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,7 +67,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val colores = MaterialTheme.colorScheme
     var mostrarSelectorTema by rememberSaveable { mutableStateOf(false) }
-    var mostrarPerfil by rememberSaveable { mutableStateOf(false) }
+    var mostrarMenuOpciones by rememberSaveable { mutableStateOf(false) }
     var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     val muestras = vm.muestras
     val rol = u?.rol
@@ -111,33 +112,6 @@ fun HomeScreen(
         )
     }
 
-    if (mostrarPerfil && u != null) {
-        AlertDialog(
-            onDismissRequest = { mostrarPerfil = false },
-            title = { Text("Perfil y apariencia") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(u.nombre, style = MaterialTheme.typography.titleMedium)
-                    Text(u.rol.etiqueta, color = colores.onSurfaceVariant)
-                    Text("AquaTraz · ALDEMAR SpA", style = MaterialTheme.typography.labelMedium)
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    OutlinedButton(
-                        onClick = {
-                            mostrarPerfil = false
-                            mostrarSelectorTema = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Tema: ${ThemePreferences.modoTemaActual.etiqueta}") }
-                    TextButton(onClick = { mostrarPerfil = false
-                        onSalir() }) {
-                        Text("Cerrar sesión", color = colores.error)
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { mostrarPerfil = false }) { Text("Cerrar") } }
-        )
-    }
-
     AquaTrazScreen {
         AquaTrazHeader()
         LazyColumn(
@@ -155,8 +129,31 @@ fun HomeScreen(
                             Text(titulo, style = MaterialTheme.typography.headlineSmall, color = colores.onPrimaryContainer)
                             if (u != null) Text(u.nombre, color = colores.onPrimaryContainer)
                         }
-                        if (u != null) IconButton(onClick = { mostrarPerfil = true }) {
-                            Icon(Icons.Default.AccountCircle, "Opciones de perfil", tint = colores.onPrimaryContainer)
+                        if (u != null) {
+                            Box {
+                                IconButton(onClick = { mostrarMenuOpciones = true }) {
+                                    Icon(Icons.Default.MoreVert, "Más opciones", tint = colores.onPrimaryContainer)
+                                }
+                                DropdownMenu(
+                                    expanded = mostrarMenuOpciones,
+                                    onDismissRequest = { mostrarMenuOpciones = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Tema") },
+                                        onClick = {
+                                            mostrarMenuOpciones = false
+                                            mostrarSelectorTema = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Cerrar sesión", color = colores.error) },
+                                        onClick = {
+                                            mostrarMenuOpciones = false
+                                            onSalir()
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

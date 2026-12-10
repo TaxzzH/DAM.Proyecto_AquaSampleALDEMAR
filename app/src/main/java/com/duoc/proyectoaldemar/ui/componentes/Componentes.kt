@@ -255,14 +255,20 @@ fun TarjetaMuestra(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.centro, style = MaterialTheme.typography.titleMedium)
-                    Text("${m.tren} · ${m.linea}", color = colores.onSurfaceVariant)
+                    Text(
+                        m.centro,
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "${m.tren} · ${m.linea}",
+                        color = colores.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
                 }
                 Icon(Icons.Default.ChevronRight, "Ver detalle", tint = colores.primary)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EstadoBadge(m.estado)
-                Text("Sincronización: ${m.estadoSincronizacion.etiqueta}", style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                Text("Sync: ${m.estadoSincronizacion.etiqueta}", style = MaterialTheme.typography.labelSmall, color = colores.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
             }
             androidx.compose.material3.HorizontalDivider(color = colores.outlineVariant)
             Text("${m.conteo} ind · ${m.tramoCm} cm · ${"%.1f".format(Locale.US, densidad)} ind/m", style = MaterialTheme.typography.labelLarge, color = colores.primary)

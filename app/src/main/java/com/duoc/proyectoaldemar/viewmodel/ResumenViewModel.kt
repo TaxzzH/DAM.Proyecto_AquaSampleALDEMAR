@@ -15,6 +15,7 @@ import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Reglas
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -180,6 +181,15 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        if (Sesion.usuario?.codigo?.startsWith("IF-") == true) {
+            viewModelScope.launch {
+                cargando = true
+                repo.descargarDesdeSupabase()
+                    .onSuccess { mensaje = "Muestras actualizadas: $it descargadas." }
+                    .onFailure { mensaje = "No se pudieron actualizar las muestras desde Supabase." }
+                cargando = false
+            }
+        }
     }
 
     fun cambiarCentro(centro: String) {
@@ -211,15 +221,23 @@ class ResumenViewModel(app: Application) : AndroidViewModel(app) {
             cargando = true
             try {
                 val res = repo.sincronizarDetallado()
-                mensaje = if (res.fallidasPermanentes > 0 || res.fallidasTransitorias > 0) {
-                    "Sincronizadas: ${res.exitosas}, Fallos: ${res.fallidasPermanentes + res.fallidasTransitorias}"
+                val fallos = res.fallidasPermanentes + res.fallidasTransitorias
+                mensaje = if (fallos > 0) {
+                    "Subidas: ${res.exitosas}, descargadas: ${res.descargadas}, fallos: ${res.fallidasPermanentes + res.fallidasTransitorias}"
                 } else if (res.exitosas == 0) {
-                    "No hay muestras pendientes para sincronizar"
+                    "Sincronización completa. Descargadas: ${res.descargadas}."
                 } else {
-                    "Sincronización exitosa: ${res.exitosas} muestra(s)"
+                    "Sincronización completa. Subidas: ${res.exitosas}, descargadas: ${res.descargadas}."
                 }
-            } catch (_: Exception) {
-                mensaje = "No se pudo sincronizar. Revisa tu conexión."
+                if (fallos > 0 && res.mensajesError.isNotEmpty()) {
+                    val detalles = res.mensajesError.take(3).joinToString("\n")
+                    val adicionales = res.mensajesError.size - 3
+                    mensaje += if (adicionales > 0) "\n$detalles\nY $adicionales error(es) más." else "\n$detalles"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mensaje = "No se pudo sincronizar: ${e.localizedMessage ?: "revisa la conexión e inténtalo nuevamente."}"
             }
             cargando = false
         }

@@ -8,9 +8,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.duoc.proyectoaldemar.AquaSampleApp
+import com.duoc.proyectoaldemar.data.remote.ReviewResult
 import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.MarcaConteo
 import com.duoc.proyectoaldemar.model.Muestra
+import com.duoc.proyectoaldemar.model.Sesion
 import com.duoc.proyectoaldemar.util.Validador
 import kotlinx.coroutines.launch
 
@@ -23,6 +25,10 @@ class DetalleViewModel(app: Application, handle: SavedStateHandle) : AndroidView
     var marcas by mutableStateOf<List<MarcaConteo>>(emptyList())
         private set
     var errorComentario by mutableStateOf(false)
+        private set
+    var cargandoRevision by mutableStateOf(false)
+        private set
+    var mensajeRevision by mutableStateOf<String?>(null)
         private set
 
     init {
@@ -48,8 +54,27 @@ class DetalleViewModel(app: Application, handle: SavedStateHandle) : AndroidView
     private fun cambiarEstado(estado: Estado, comentario: String) {
         val m = muestra ?: return
         viewModelScope.launch {
-            repo.guardar(m.copy(estado = estado, comentarioSupervisor = comentario))
-            com.duoc.proyectoaldemar.data.worker.SyncWorker.programarSincronizacion(getApplication())
+            if (Sesion.usuario?.codigo?.startsWith("IF-") != true) {
+                repo.guardar(m.copy(estado = estado, comentarioSupervisor = comentario))
+                mensajeRevision = "Revisión guardada localmente (Demo)."
+                return@launch
+            }
+
+            cargandoRevision = true
+            mensajeRevision = null
+            try {
+                when (val resultado = repo.revisarMuestra(m, estado, comentario)) {
+                    is ReviewResult.Success -> {
+                        mensajeRevision = "Revisión guardada."
+                    }
+                    ReviewResult.Conflict -> {
+                        mensajeRevision = "Otro supervisor ya revisó esta muestra. Se cargó la versión más reciente; tu revisión no se aplicó."
+                    }
+                    is ReviewResult.Failure -> mensajeRevision = resultado.message
+                }
+            } finally {
+                cargandoRevision = false
+            }
         }
     }
 

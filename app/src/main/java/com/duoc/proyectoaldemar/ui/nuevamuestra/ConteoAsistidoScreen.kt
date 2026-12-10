@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
@@ -44,7 +43,6 @@ fun ConteoAsistidoScreen(
     muestraUuid: String,
     marcasIniciales: List<MarcaConteo>,
     conteoInicial: Int,
-    conteoManual: Int?,
     onGuardarConteo: (List<MarcaConteo>, Int) -> Unit,
     onCancelar: () -> Unit
 ) {
@@ -53,11 +51,8 @@ fun ConteoAsistidoScreen(
     }
     val marcas = borrador.marcas
     val total = borrador.conteo
-    var seleccionarParaEliminar by remember(fotoPath, muestraUuid) { mutableStateOf(false) }
     var confirmarBorrado by remember(fotoPath, muestraUuid) { mutableStateOf(false) }
-    val modoEliminar = seleccionarParaEliminar && marcas.isNotEmpty()
-    val manualValido = conteoManual?.takeIf { it in 0..MAX_CONTEO_MUESTRA }
-    val permiteGuardar = manualValido != null && total in 0..(MAX_CONTEO_MUESTRA - manualValido)
+    val permiteGuardar = total in 0..MAX_CONTEO_MUESTRA
     BackHandler(enabled = !confirmarBorrado, onBack = onCancelar)
 
     if (confirmarBorrado) {
@@ -68,7 +63,6 @@ fun ConteoAsistidoScreen(
             confirmButton = {
                 TextButton(onClick = {
                     borrador = borrador.borrar()
-                    seleccionarParaEliminar = false
                     confirmarBorrado = false
                 }) { Text("Borrar") }
             },
@@ -105,39 +99,10 @@ fun ConteoAsistidoScreen(
                 modifier = Modifier.fillMaxWidth().height(360.dp),
                 tamanoMarca = 30.dp,
                 onAgregar = { x, y ->
-                    if (manualValido != null && borrador.marcas.size < MAX_CONTEO_MUESTRA - manualValido) {
+                    if (borrador.marcas.size < MAX_CONTEO_MUESTRA) {
                         borrador = borrador.agregar(muestraUuid, x, y)
                     }
-                },
-                onEliminar = if (modoEliminar) { marca ->
-                    borrador = borrador.eliminar(marca)
-                    seleccionarParaEliminar = false
-                } else null
-            )
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    Text("$total", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Column {
-                        Text("Conteo asistido", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("${marcas.size} marcas · Manual: ${conteoManual ?: "—"}", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
                 }
-            }
-
-            FilterChip(
-                selected = modoEliminar,
-                enabled = marcas.isNotEmpty(),
-                onClick = { seleccionarParaEliminar = !modoEliminar },
-                label = { Text(if (modoEliminar) "Toca la marca que quieres quitar" else "Quitar una marca") }
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,7 +130,7 @@ fun ConteoAsistidoScreen(
             }
             if (!permiteGuardar) {
                 Text(
-                    "Revisa el conteo manual y el asistido. La suma debe estar entre 0 y 5000.",
+                    "El conteo debe estar entre 0 y 5000.",
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )

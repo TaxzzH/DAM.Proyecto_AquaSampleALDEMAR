@@ -73,7 +73,7 @@ object PdfReportGenerator {
         private var y = TOP
         private var detalle = false
         private var paginaAbierta = false
-        private var muestraActual: Long? = null
+        private var muestraActual: String? = null
         private lateinit var pagina: PdfDocument.Page
         private val canvas: Canvas get() = pagina.canvas
 
@@ -141,10 +141,10 @@ object PdfReportGenerator {
         private fun registro(m: Muestra) {
             val datos = campos(m)
             reserva(altoNecesario(datos))
-            muestraActual = m.id
+            muestraActual = m.numeroMuestra ?: "Sin número"
             caja(MARGEN, y, DERECHA, y + 30f, papel)
             caja(MARGEN, y, MARGEN + 3f, y + 30f, azul)
-            canvas.drawText("Muestra #${m.id}", MARGEN + 10f, y + 19f, seccion)
+            canvas.drawText("Muestra #${muestraActual}", MARGEN + 10f, y + 19f, seccion)
             derecha("Revisión: ${m.estado.etiqueta}", DERECHA - 10f, y + 19f, etiqueta)
             y += 34f
             datos.forEach { parrafo(it, cuerpo, sangria = 10f) }

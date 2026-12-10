@@ -19,6 +19,12 @@ interface MuestraDao {
     @Query("SELECT * FROM muestras WHERE id = :id")
     suspend fun obtener(id: Long): Muestra?
 
+    @Query("SELECT * FROM muestras WHERE uuid = :uuid LIMIT 1")
+    suspend fun obtenerPorUuid(uuid: String): Muestra?
+
+    @Query("SELECT * FROM muestras WHERE uuid IN (:uuids) AND estado != 'BORRADOR' AND estadoSincronizacion = 'SINCRONIZADA'")
+    suspend fun sincronizadasPorUuid(uuids: List<String>): List<Muestra>
+
     @Query("SELECT EXISTS(SELECT 1 FROM muestras WHERE fotoLocalPath = :path OR fotoPath = :path)")
     suspend fun fotoLocalReferenciada(path: String): Boolean
 

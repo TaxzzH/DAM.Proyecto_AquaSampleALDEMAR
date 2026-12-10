@@ -37,8 +37,22 @@ class FormularioValidadorTest {
         val formularioAntiguo = Formulario.desde(muestraAntigua)
         assertNull(formularioAntiguo.propietarioSupabaseId)
         assertEquals("IF-temporal", formularioAntiguo.aMuestra(Estado.BORRADOR).getOrThrow().operador)
-        assertTrue(Reglas.puedeEditar(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
-        assertTrue(Reglas.esVisible(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
+        assertFalse(Reglas.puedeEditar(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
+        assertFalse(Reglas.esVisible(Usuario("IF-temporal", "Trabajador", "", Rol.OPERADOR), muestraAntigua))
+    }
+
+    @Test
+    fun numeroMuestraSeConservaAlEditarYNoSeAsignaAntesDeSincronizar() {
+        val local = Formulario(conteoManual = "10").aMuestra(Estado.BORRADOR).getOrThrow()
+        assertNull(local.numeroMuestra)
+
+        val sincronizada = local.copy(numeroMuestra = "M-20261210-063255-123-000001")
+        val editada = Formulario.desde(sincronizada)
+            .copy(observaciones = "Corrección")
+            .aMuestra(Estado.OBSERVADO)
+            .getOrThrow()
+
+        assertEquals("M-20261210-063255-123-000001", editada.numeroMuestra)
     }
 
     @Test
@@ -57,12 +71,12 @@ class FormularioValidadorTest {
 
         val formulario = Formulario.desde(muestraAsistida)
 
-        assertEquals("0", formulario.conteoManual)
+        assertEquals("8", formulario.conteoManual)
         assertEquals("8", formulario.conteoAsistido)
         assertEquals("8", formulario.conteo)
 
         val recompuesta = formulario.aMuestra(Estado.PENDIENTE).getOrThrow()
-        assertEquals(0, recompuesta.conteoManual)
+        assertEquals(8, recompuesta.conteoManual)
         assertEquals(8, recompuesta.conteoAsistido)
         assertEquals(8, recompuesta.conteo)
     }
@@ -89,7 +103,7 @@ class FormularioValidadorTest {
     }
 
     @Test
-    fun fase1_validarConteos_limitesYOverflow() {
+    fun validarConteoUnico_limitesYNoSumaMetadatoAsistido() {
         val fValido = Formulario(
             centro = "Centro 1",
             tren = "Tren 1",
@@ -106,9 +120,9 @@ class FormularioValidadorTest {
         val errExcesoManual = Validador.validar(fExcesoManual, enviar = false)
         assertTrue(errExcesoManual.containsKey("conteo"))
 
-        val fExcesoTotal = fValido.copy(conteoManual = "3000", conteoAsistido = "3000")
-        val errExcesoTotal = Validador.validar(fExcesoTotal, enviar = false)
-        assertTrue(errExcesoTotal.containsKey("conteo"))
+        val fConteoValidoConMetadatoAsistido = fValido.copy(conteoManual = "3000", conteoAsistido = "3000")
+        val errConteoValido = Validador.validar(fConteoValidoConMetadatoAsistido, enviar = false)
+        assertFalse(errConteoValido.containsKey("conteo"))
 
         val fTextoInvalido = fValido.copy(conteoManual = "abc")
         val errTextoInvalido = Validador.validar(fTextoInvalido, enviar = false)

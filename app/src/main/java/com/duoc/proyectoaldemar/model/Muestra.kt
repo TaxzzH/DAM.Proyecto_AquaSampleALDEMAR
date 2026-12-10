@@ -16,7 +16,7 @@ enum class Estado(val etiqueta: String) {
 enum class EstadoSincronizacion(val etiqueta: String) {
     PENDIENTE("Pendiente"),
     EN_PROCESO("En Proceso"),
-    SINCRONIZADA("Sincronizada"),
+    SINCRONIZADA("OK"),
     ERROR("Error")
 }
 
@@ -46,5 +46,9 @@ data class Muestra(
     val comentarioSupervisor: String = "",
     val sincronizada: Boolean = false,
     val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
-    val propietarioSupabaseId: String? = null
+    val propietarioSupabaseId: String? = null,
+    val revisionVersion: Long = 0,
+    val ultimaRevisionPor: String? = null,
+    val ultimaRevisionEn: String? = null,
+    val numeroMuestra: String? = null
 )

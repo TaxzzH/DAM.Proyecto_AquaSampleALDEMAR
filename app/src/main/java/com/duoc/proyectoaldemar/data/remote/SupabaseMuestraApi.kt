@@ -1,16 +1,28 @@
 package com.duoc.proyectoaldemar.data.remote
 
 import com.duoc.proyectoaldemar.data.SupabaseProvider
+import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.MuestraDto
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+
+@Serializable
+private data class MuestraEliminadaDto(
+    @SerialName("sample_id") val sampleId: String
+)
 
 sealed interface UploadResult {
     data class Success(val url: String) : UploadResult
@@ -20,8 +32,16 @@ sealed interface UploadResult {
 
 sealed interface ApiResult {
     object Success : ApiResult
+    data class SuccessWithVersion(val revisionVersion: Long, val numeroMuestra: String? = null) : ApiResult
+    data class Conflict(val message: String) : ApiResult
     data class TransientError(val exception: Exception) : ApiResult
     data class PermanentError(val message: String) : ApiResult
+}
+
+sealed interface ReviewResult {
+    data class Success(val muestra: MuestraDto) : ReviewResult
+    object Conflict : ReviewResult
+    data class Failure(val message: String) : ReviewResult
 }
 
 class SupabaseMuestraApi {
@@ -63,6 +83,7 @@ class SupabaseMuestraApi {
                 UploadResult.PermanentError("Supabase Storage no retornó una URL remota válida")
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             if (esErrorDeRed(e)) {
                 UploadResult.TransientError(e)
             } else {
@@ -74,52 +95,85 @@ class SupabaseMuestraApi {
     /**
      * Envía una muestra a la tabla remota 'muestras' de Supabase (upsert maneja insert o update).
      */
+    suspend fun listarMuestras(): List<MuestraDto> = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["muestras"]
+            .select()
+            .decodeList<MuestraDto>()
+    }
+
+    suspend fun listarMuestrasEliminadas(): List<String> = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest
+            .rpc("list_deleted_muestras_for_sync", buildJsonObject {})
+            .decodeList<MuestraEliminadaDto>()
+            .map { it.sampleId }
+    }
+
+    suspend fun obtenerMuestra(id: String): MuestraDto? = withContext(Dispatchers.IO) {
+        SupabaseProvider.client.postgrest["muestras"]
+            .select {
+                filter { eq("id", id) }
+            }
+            .decodeSingleOrNull<MuestraDto>()
+    }
+
     suspend fun enviarMuestra(dto: MuestraDto): ApiResult = withContext(Dispatchers.IO) {
         return@withContext try {
-            SupabaseProvider.client.postgrest["muestras"].upsert(dto)
-            ApiResult.Success
+            val params = buildJsonObject {
+                put("p_expected_version", dto.revisionVersion)
+                put("p_sample", dto.toJsonObject())
+            }
+            val remoto = SupabaseProvider.client.postgrest
+                .rpc("submit_operator_sample", params)
+                .decodeList<MuestraDto>()
+                .single()
+            ApiResult.SuccessWithVersion(remoto.revisionVersion, remoto.numeroMuestra)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             if (esErrorDeRed(e)) {
                 ApiResult.TransientError(e)
-            } else if (esErrorConflictoClaveDuplicada(e)) {
-                try {
-                    SupabaseProvider.client.postgrest["muestras"].update(dto) {
-                        filter {
-                            eq("id", dto.id)
-                        }
-                    }
-                    ApiResult.Success
-                } catch (updateEx: Exception) {
-                    if (esErrorDeRed(updateEx)) {
-                        ApiResult.TransientError(updateEx)
-                    } else {
-                        ApiResult.PermanentError(updateEx.message ?: "Fallo al actualizar la muestra existente")
-                    }
-                }
+            } else if (esConflictoDeRevision(e)) {
+                ApiResult.Conflict(e.message ?: "La muestra cambió en Supabase.")
             } else {
-                ApiResult.PermanentError(e.message ?: "Fallo permanente al enviar la muestra")
+                ApiResult.PermanentError(e.message ?: "Fallo al enviar la muestra a Supabase")
             }
         }
     }
 
-    internal fun esErrorConflictoClaveDuplicada(e: Exception): Boolean {
+    suspend fun revisarMuestra(
+        id: String,
+        expectedVersion: Long,
+        estado: Estado,
+        comentario: String
+    ): ReviewResult = withContext(Dispatchers.IO) {
+        try {
+            val params = buildJsonObject {
+                put("p_sample_id", id)
+                put("p_expected_version", expectedVersion)
+                put("p_new_state", estado.name)
+                put("p_comment", comentario)
+            }
+            val remoto = SupabaseProvider.client.postgrest
+                .rpc("review_sample", params)
+                .decodeList<MuestraDto>()
+                .single()
+            ReviewResult.Success(remoto)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            when {
+                esConflictoDeRevision(e) -> ReviewResult.Conflict
+                esErrorDeRed(e) -> ReviewResult.Failure("No hay conexión para guardar la revisión.")
+                else -> ReviewResult.Failure(e.message ?: "No se pudo guardar la revisión.")
+            }
+        }
+    }
+
+    internal fun esConflictoDeRevision(e: Exception): Boolean {
         if (esErrorDeRed(e)) return false
 
         var current: Throwable? = e
         while (current != null) {
-            if (esErrorDeRed(current)) return false
-
             val msg = current.message?.lowercase() ?: ""
-            if (msg.contains("401") || msg.contains("403") || msg.contains("unauthorized") ||
-                msg.contains("forbidden") || msg.contains("500") || msg.contains("502") ||
-                msg.contains("503") || msg.contains("504")) {
-                return false
-            }
-
-            if (msg.contains("23505") ||
-                msg.contains("duplicate key") ||
-                msg.contains("unique constraint") ||
-                msg.contains("already exists")) {
+            if (msg.contains("40001") || msg.contains("revision_conflict")) {
                 return true
             }
             current = current.cause

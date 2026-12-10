@@ -134,7 +134,7 @@ fun MarineScreen(
                             "${"%.1f".format(Locale.US, it)} °C"
                         } ?: "N/D",
                         icono = Icons.Default.Thermostat,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(124.dp)
                     )
                     MarineMetricCard(
                         titulo = "Altura de ola",
@@ -142,7 +142,7 @@ fun MarineScreen(
                             "${"%.2f".format(Locale.US, it)} m"
                         } ?: "N/D",
                         icono = Icons.Default.Waves,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(124.dp)
                     )
                 }
 

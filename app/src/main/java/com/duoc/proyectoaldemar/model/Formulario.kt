@@ -24,14 +24,17 @@ data class Formulario(
     val estado: Estado = Estado.BORRADOR,
     val comentarioSupervisor: String = "",
     val estadoSincronizacion: EstadoSincronizacion = EstadoSincronizacion.PENDIENTE,
-    val propietarioSupabaseId: String? = null
+    val propietarioSupabaseId: String? = null,
+    val revisionVersion: Long = 0,
+    val ultimaRevisionPor: String? = null,
+    val ultimaRevisionEn: String? = null,
+    val numeroMuestra: String? = null
 ) {
     val totalCalculado: Int?
         get() {
             val manual = conteoManual.toIntOrNull() ?: return null
-            val asistido = conteoAsistido.toIntOrNull() ?: return null
-            if (manual !in 0..MAX_CONTEO_MUESTRA || asistido !in 0..MAX_CONTEO_MUESTRA) return null
-            return (manual + asistido).takeIf { it <= MAX_CONTEO_MUESTRA }
+            if (manual !in 0..MAX_CONTEO_MUESTRA) return null
+            return manual
         }
 
     val conteo: String get() = totalCalculado?.toString().orEmpty()
@@ -53,21 +56,17 @@ data class Formulario(
             return Result.failure(IllegalArgumentException("Conteo asistido fuera de rango (0-5000): $asistido"))
         }
 
-        val totalLong = manual.toLong() + asistido.toLong()
-        if (totalLong > 5000L) {
-            return Result.failure(IllegalArgumentException("El conteo total no puede superar 5000: $totalLong"))
-        }
-
         val muestra = Muestra(
             id = id,
             uuid = uuid.ifBlank { UUID.randomUUID().toString() },
+            numeroMuestra = numeroMuestra,
             fechaHora = fechaHora,
             centro = centro,
             tren = tren,
             linea = linea,
             tramoCm = tramo.toIntOrNull() ?: 20,
             operador = operador,
-            conteo = totalLong.toInt(),
+            conteo = manual,
             conteoManual = manual,
             conteoAsistido = asistido,
             calibreMm = calibre.replace(',', '.').toDoubleOrNull(),
@@ -78,6 +77,9 @@ data class Formulario(
             estado = estado,
             comentarioSupervisor = comentarioSupervisor,
             propietarioSupabaseId = propietarioSupabaseId,
+            revisionVersion = revisionVersion,
+            ultimaRevisionPor = ultimaRevisionPor,
+            ultimaRevisionEn = ultimaRevisionEn,
             sincronizada = false,
             estadoSincronizacion = EstadoSincronizacion.PENDIENTE
         )
@@ -86,21 +88,17 @@ data class Formulario(
 
     companion object {
         fun desde(m: Muestra): Formulario {
-            val manualStr = if (m.conteoManual == 0 && m.conteoAsistido == 0) {
-                m.conteo.toString()
-            } else {
-                m.conteoManual.toString()
-            }
             return Formulario(
                 id = m.id,
                 uuid = m.uuid,
+                numeroMuestra = m.numeroMuestra,
                 fechaHora = m.fechaHora,
                 operador = m.operador,
                 centro = m.centro,
                 tren = m.tren,
                 linea = m.linea,
                 tramo = m.tramoCm.toString(),
-                conteoManual = manualStr,
+                conteoManual = m.conteo.toString(),
                 conteoAsistido = m.conteoAsistido.toString(),
                 calibre = m.calibreMm?.toString() ?: "",
                 observaciones = m.observaciones,
@@ -110,7 +108,10 @@ data class Formulario(
                 estado = m.estado,
                 comentarioSupervisor = m.comentarioSupervisor,
                 estadoSincronizacion = m.estadoSincronizacion,
-                propietarioSupabaseId = m.propietarioSupabaseId
+                propietarioSupabaseId = m.propietarioSupabaseId,
+                revisionVersion = m.revisionVersion,
+                ultimaRevisionPor = m.ultimaRevisionPor,
+                ultimaRevisionEn = m.ultimaRevisionEn
             )
         }
     }

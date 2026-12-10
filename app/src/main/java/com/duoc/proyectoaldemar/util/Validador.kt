@@ -33,18 +33,11 @@ object Validador {
         val tramoNum = f.tramo.toIntOrNull()
         if (tramoNum == null || tramoNum !in 1..200) put("tramo", "El tramo debe estar entre 1 y 200 cm")
 
-        val manual = f.conteoManual.toLongOrNull()
-        val asistido = f.conteoAsistido.toLongOrNull()
-
-        if (manual == null || manual !in 0L..5000L) {
-            put("conteo", "El conteo manual debe estar entre 0 y 5000")
-        } else if (asistido == null || asistido !in 0L..5000L) {
-            put("conteo", "El conteo asistido debe estar entre 0 y 5000")
+        val conteo = f.conteoManual.toLongOrNull()
+        if (conteo == null || conteo !in 0L..5000L) {
+            put("conteo", "El conteo debe estar entre 0 y 5000")
         } else {
-            val totalLong = manual + asistido
-            if (totalLong > 5000L) {
-                put("conteo", "El conteo total no puede superar 5000")
-            } else if (enviar && totalLong == 0L) {
+            if (enviar && conteo == 0L) {
                 put("conteo", "El conteo debe ser mayor a 0 para enviar")
             }
         }

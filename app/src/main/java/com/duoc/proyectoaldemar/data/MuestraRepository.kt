@@ -2,6 +2,7 @@ package com.duoc.proyectoaldemar.data
 
 import androidx.room.withTransaction
 import com.duoc.proyectoaldemar.data.remote.ApiResult
+import com.duoc.proyectoaldemar.data.remote.ReviewResult
 import com.duoc.proyectoaldemar.data.remote.SupabaseMuestraApi
 import com.duoc.proyectoaldemar.data.remote.UploadResult
 import com.duoc.proyectoaldemar.model.Estado
@@ -12,6 +13,7 @@ import com.duoc.proyectoaldemar.model.MuestraDto
 import com.duoc.proyectoaldemar.model.aDto
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.sync.Mutex
@@ -26,6 +28,8 @@ data class SyncResultado(
     val exitosas: Int = 0,
     val fallidasPermanentes: Int = 0,
     val fallidasTransitorias: Int = 0,
+    val conflictos: Int = 0,
+    val descargadas: Int = 0,
     val mensajesError: List<String> = emptyList()
 )
 
@@ -48,7 +52,8 @@ class MuestraRepository(
         SupabaseProvider.client.auth.currentUserOrNull()?.id
     },
     private val sender: MuestraSyncSender = MuestraSyncSender { dto -> supabaseApi.enviarMuestra(dto) },
-    private val photoUploader: MuestraPhotoUploader = MuestraPhotoUploader { path, uuid -> supabaseApi.subirFotografia(path, uuid) }
+    private val photoUploader: MuestraPhotoUploader = MuestraPhotoUploader { path, uuid -> supabaseApi.subirFotografia(path, uuid) },
+    private val deletedSampleIdsProvider: suspend () -> List<String> = { supabaseApi.listarMuestrasEliminadas() }
 ) {
     private val syncMutex = Mutex()
 
@@ -146,13 +151,70 @@ class MuestraRepository(
                 } else {
                     dao.porSincronizarTodo(userId)
                 }
-                ejecutarSincronizacion(candidatos.filter {
+                val resultadoSubida = ejecutarSincronizacion(candidatos.filter {
                     SyncOwnership.perteneceAUsuarioAutenticado(it.propietarioSupabaseId, userId)
                 })
+                try {
+                    resultadoSubida.copy(descargadas = descargarYFusionar())
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    if (supabaseApi.esErrorDeRed(e)) {
+                        resultadoSubida.copy(
+                            fallidasTransitorias = resultadoSubida.fallidasTransitorias + 1,
+                            mensajesError = resultadoSubida.mensajesError +
+                                "Descarga transitoria desde Supabase: ${e.message}"
+                        )
+                    } else {
+                        resultadoSubida.copy(
+                            fallidasPermanentes = resultadoSubida.fallidasPermanentes + 1,
+                            mensajesError = resultadoSubida.mensajesError +
+                                "Fallo al descargar muestras desde Supabase: ${e.message}"
+                        )
+                    }
+                }
             }
         }
 
     suspend fun sincronizarDetallado(): SyncResultado = sincronizarManual()
+
+    suspend fun descargarDesdeSupabase(): Result<Int> = syncMutex.withLock {
+        SupabaseProvider.authStateMutex.withLock {
+            if (authenticatedUserId().isNullOrBlank()) {
+                return@withLock Result.success(0)
+            }
+            try {
+                Result.success(descargarYFusionar())
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun revisarMuestra(muestra: Muestra, estado: Estado, comentario: String): ReviewResult =
+        SupabaseProvider.authStateMutex.withLock {
+            if (authenticatedUserId().isNullOrBlank()) {
+                return@withLock ReviewResult.Failure("No hay una sesión Supabase activa.")
+            }
+            when (val resultado = supabaseApi.revisarMuestra(
+                id = muestra.uuid,
+                expectedVersion = muestra.revisionVersion,
+                estado = estado,
+                comentario = comentario
+            )) {
+                is ReviewResult.Success -> {
+                    guardarMuestraRemota(resultado.muestra, forzar = true)
+                    resultado
+                }
+                ReviewResult.Conflict -> {
+                    supabaseApi.obtenerMuestra(muestra.uuid)?.let {
+                        guardarMuestraRemota(it, forzar = true)
+                    }
+                    ReviewResult.Conflict
+                }
+                is ReviewResult.Failure -> resultado
+            }
+        }
 
     /** Mantiene la firma histórica que retorna la cantidad de muestras exitosas. */
     suspend fun sincronizar(): Int {
@@ -230,6 +292,26 @@ class MuestraRepository(
                     dao.actualizarEstadoSincronizacion(m.uuid, EstadoSincronizacion.SINCRONIZADA, true)
                     exitosas++
                 }
+                is ApiResult.SuccessWithVersion -> {
+                    dao.obtenerPorUuid(m.uuid)?.let { actual ->
+                        dao.guardar(
+                            actual.copy(
+                                revisionVersion = resApi.revisionVersion,
+                                numeroMuestra = resApi.numeroMuestra ?: actual.numeroMuestra,
+                                estadoSincronizacion = EstadoSincronizacion.SINCRONIZADA,
+                                sincronizada = true
+                            )
+                        )
+                    }
+                    exitosas++
+                }
+                is ApiResult.Conflict -> {
+                    supabaseApi.obtenerMuestra(m.uuid)?.let {
+                        guardarMuestraRemota(it, forzar = true)
+                    }
+                    fallidasPermanentes++
+                    mensajesError.add("Conflicto al sincronizar ${m.uuid}: ${resApi.message}")
+                }
                 is ApiResult.TransientError -> {
                     // Error transitorio de red: marcar como PENDIENTE para reintento automático
                     dao.actualizarEstadoSincronizacion(m.uuid, EstadoSincronizacion.PENDIENTE, false)
@@ -251,6 +333,87 @@ class MuestraRepository(
             fallidasTransitorias = fallidasTransitorias,
             mensajesError = mensajesError
         )
+    }
+
+    private suspend fun descargarYFusionar(): Int {
+        val remotas = supabaseApi.listarMuestras()
+        val eliminadas = deletedSampleIdsProvider().toSet()
+        aplicarEliminacionesRemotas(eliminadas)
+        var descargadas = 0
+        db?.withTransaction {
+            for (remota in remotas) {
+                if (remota.id in eliminadas) continue
+                val existente = dao.obtenerPorUuid(remota.id)
+                if (existente?.estadoSincronizacion in setOf(
+                        EstadoSincronizacion.PENDIENTE,
+                        EstadoSincronizacion.EN_PROCESO,
+                        EstadoSincronizacion.ERROR
+                    )
+                ) {
+                    continue
+                }
+                dao.guardar(remota.aMuestraLocal(existente))
+                descargadas++
+            }
+        } ?: run {
+            for (remota in remotas) {
+                if (remota.id in eliminadas) continue
+                val existente = dao.obtenerPorUuid(remota.id)
+                if (existente?.estadoSincronizacion in setOf(
+                        EstadoSincronizacion.PENDIENTE,
+                        EstadoSincronizacion.EN_PROCESO,
+                        EstadoSincronizacion.ERROR
+                    )
+                ) {
+                    continue
+                }
+                dao.guardar(remota.aMuestraLocal(existente))
+                descargadas++
+            }
+        }
+        return descargadas
+    }
+
+    internal suspend fun aplicarEliminacionesRemotas(ids: Set<String>): Int {
+        if (ids.isEmpty()) return 0
+
+        val muestrasEliminables = dao.sincronizadasPorUuid(ids.toList())
+        if (muestrasEliminables.isEmpty()) return 0
+
+        suspend fun eliminarDeRoom() {
+            muestrasEliminables.forEach { muestra ->
+                dao.eliminar(muestra)
+                marcaDao?.eliminarPorMuestra(muestra.uuid)
+            }
+        }
+
+        if (db == null) {
+            eliminarDeRoom()
+        } else {
+            db.withTransaction { eliminarDeRoom() }
+        }
+
+        muestrasEliminables
+            .flatMap(::rutasLocales)
+            .distinct()
+            .forEach { eliminarFotoSiNoReferenciada(it) }
+        return muestrasEliminables.size
+    }
+
+    private suspend fun guardarMuestraRemota(
+        remota: MuestraDto,
+        forzar: Boolean
+    ) {
+        val existente = dao.obtenerPorUuid(remota.id)
+        if (!forzar && existente?.estadoSincronizacion in setOf(
+                EstadoSincronizacion.PENDIENTE,
+                EstadoSincronizacion.EN_PROCESO,
+                EstadoSincronizacion.ERROR
+            )
+        ) {
+            return
+        }
+        dao.guardar(remota.aMuestraLocal(existente))
     }
 
     private fun fotoLocal(m: Muestra): String? =

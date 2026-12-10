@@ -42,7 +42,7 @@ class PropiedadSyncRoomTest {
             .build()
         try {
             val sqlite = migrated.openHelper.writableDatabase
-            assertEquals(6, sqlite.version)
+            assertEquals(9, sqlite.version)
 
             val sample = migrated.muestraDao().obtener(41)
             assertNotNull(sample)
@@ -81,6 +81,9 @@ class PropiedadSyncRoomTest {
             val ownerColumn = queryRows(sqlite, "PRAGMA table_info('muestras')")
                 .single { it["name"] == "propietarioSupabaseId" }
             assertEquals(0L, ownerColumn["notnull"])
+            val sampleNumberColumn = queryRows(sqlite, "PRAGMA table_info('muestras')")
+                .single { it["name"] == "numeroMuestra" }
+            assertEquals(0L, sampleNumberColumn["notnull"])
 
             val foreignKey = queryRows(sqlite, "PRAGMA foreign_key_list('marcas_conteo')")
                 .single { it["from"] == "muestraUuid" }
@@ -127,6 +130,34 @@ class PropiedadSyncRoomTest {
             repo.sincronizarWorker()
 
             assertEquals(listOf("uuid-1"), sender.idsEnviados())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun borradoRemotoEliminaSoloMuestrasSincronizadasYConservaBorradoresOPendientes() = runBlocking {
+        val db = nuevaBaseEnMemoria()
+        try {
+            insertar(db, muestra(1, "user-1", EstadoSincronizacion.SINCRONIZADA))
+            insertar(db, muestra(2, "user-1", EstadoSincronizacion.SINCRONIZADA).copy(estado = Estado.BORRADOR))
+            insertar(db, muestra(3, "user-1", EstadoSincronizacion.PENDIENTE))
+            db.marcaConteoDao().insertar(
+                listOf(
+                    MarcaConteo(muestraUuid = "uuid-1", xNorm = 0.2, yNorm = 0.3, orden = 1),
+                    MarcaConteo(muestraUuid = "uuid-2", xNorm = 0.4, yNorm = 0.5, orden = 1)
+                )
+            )
+
+            val eliminadas = repositorio(db, "user-1", SenderEspia())
+                .aplicarEliminacionesRemotas(setOf("uuid-1", "uuid-2", "uuid-3", "no-local"))
+
+            assertEquals(1, eliminadas)
+            assertNull(db.muestraDao().obtener(1))
+            assertNotNull(db.muestraDao().obtener(2))
+            assertNotNull(db.muestraDao().obtener(3))
+            assertTrue(db.marcaConteoDao().obtenerPorMuestra("uuid-1").isEmpty())
+            assertEquals(1, db.marcaConteoDao().obtenerPorMuestra("uuid-2").size)
         } finally {
             db.close()
         }

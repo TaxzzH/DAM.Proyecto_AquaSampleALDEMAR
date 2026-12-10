@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "EP2_ProyectoALDEMAR"
+rootProject.name = "ProyectoAldemar"
 include(":app")
  

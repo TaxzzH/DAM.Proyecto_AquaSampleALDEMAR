@@ -123,7 +123,6 @@ fun AddSampleScreen(
             muestraUuid = f.uuid,
             marcasIniciales = vm.marcas,
             conteoInicial = f.conteoAsistido.toIntOrNull() ?: 0,
-            conteoManual = f.conteoManual.toIntOrNull(),
             onGuardarConteo = { marcas, nuevoConteo ->
                 vm.actualizarMarcas(marcas, nuevoConteo)
                 mostrarConteoAsistido = false
@@ -143,7 +142,9 @@ fun AddSampleScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = if (f.id == 0L) "Nueva muestra" else "Editar muestra #${f.id}",
+                text = if (f.id == 0L) "Nueva muestra" else {
+                    f.numeroMuestra?.let { "Editar muestra #$it" } ?: "Editar muestra"
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -216,28 +217,7 @@ fun AddSampleScreen(
                     }
 
                     Campo("Tramo Medido (cm)", f.tramo, e["tramo"], teclado = KeyboardType.Number, icono = Icons.Default.Straighten) { vm.editar(f.copy(tramo = it)) }
-                    Campo("Conteo manual", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
-
-                    Text(
-                        "En el conteo manual, incluye solo individuos que no estén marcados en la foto.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Surface(
-                        Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Total calculado", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(
-                                f.totalCalculado?.let { "$it individuos" } ?: "Revisa el conteo (máximo 5000)",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text("Asistido: ${f.conteoAsistido} · Marcas: ${vm.marcas.size}", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
+                    Campo("Conteo", f.conteoManual, e["conteo"], teclado = KeyboardType.Number, icono = Icons.Default.Numbers) { vm.editar(f.copy(conteoManual = it)) }
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.sumarConteo(-1) }, shape = RoundedCornerShape(10.dp)) { Text("-1") }
@@ -291,7 +271,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (fotoParaConteo == null) "Cámara" else "Volver a capturar")
+                            Text("Cámara")
                         }
 
                         OutlinedButton(
@@ -304,7 +284,7 @@ fun AddSampleScreen(
                         ) {
                             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (fotoParaConteo == null) "Galería" else "Elegir otra foto")
+                            Text("Galería")
                         }
                     }
 

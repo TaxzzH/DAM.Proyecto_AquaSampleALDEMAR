@@ -23,8 +23,6 @@ internal class ConteoAsistidoBorrador private constructor(
 
     fun deshacer(): ConteoAsistidoBorrador = conMarcas(marcas.dropLast(1))
 
-    fun eliminar(marca: MarcaConteo): ConteoAsistidoBorrador = conMarcas(marcas - marca)
-
     fun borrar(): ConteoAsistidoBorrador = conMarcas(emptyList())
 
     private fun conMarcas(nuevas: List<MarcaConteo>): ConteoAsistidoBorrador =

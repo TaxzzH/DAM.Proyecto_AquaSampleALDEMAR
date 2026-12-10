@@ -7,12 +7,21 @@ import com.duoc.proyectoaldemar.model.Usuario
 
 object Reglas {
 
+    private fun esPropietario(u: Usuario, m: Muestra): Boolean {
+        val userId = u.codigo.removePrefix("IF-").takeIf { u.codigo.startsWith("IF-") }
+        return if (userId != null) {
+            m.propietarioSupabaseId == userId
+        } else {
+            m.operador == u.codigo
+        }
+    }
+
     fun puedeEditar(u: Usuario, m: Muestra) =
-        u.rol == Rol.OPERADOR && m.operador == u.codigo &&
+        u.rol == Rol.OPERADOR && esPropietario(u, m) &&
                 m.estado in listOf(Estado.BORRADOR, Estado.OBSERVADO)
 
     fun puedeEliminar(u: Usuario, m: Muestra) =
-        u.rol == Rol.OPERADOR && m.operador == u.codigo && m.estado == Estado.BORRADOR
+        u.rol == Rol.OPERADOR && esPropietario(u, m) && m.estado == Estado.BORRADOR
 
     fun puedeRevisar(u: Usuario, m: Muestra) =
         u.rol == Rol.SUPERVISOR && m.estado in listOf(Estado.PENDIENTE, Estado.CORREGIDO)
@@ -23,7 +32,7 @@ object Reglas {
 
     /** Filtra qué registros ve cada rol según las especificaciones del caso. */
     fun esVisible(u: Usuario, m: Muestra) = when (u.rol) {
-        Rol.OPERADOR -> m.operador == u.codigo
+        Rol.OPERADOR -> esPropietario(u, m)
         Rol.SUPERVISOR -> m.estado != Estado.BORRADOR
         Rol.ANALISTA -> m.estado == Estado.VALIDADO
         Rol.ADMINISTRADOR_ACADEMICO -> true // El administrador académico puede auditar todas las muestras

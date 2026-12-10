@@ -145,7 +145,10 @@ class MuestraFormViewModel(app: Application, handle: SavedStateHandle) : Android
     fun actualizarMarcas(nuevasMarcas: List<MarcaConteo>, nuevoConteoAsistido: Int? = null) {
         marcas = nuevasMarcas
         val asistido = (nuevoConteoAsistido ?: nuevasMarcas.size).coerceIn(0, 5000)
-        f = f.copy(conteoAsistido = asistido.toString())
+        f = f.copy(
+            conteoManual = asistido.toString(),
+            conteoAsistido = asistido.toString()
+        )
     }
 
     /** enviar = false guarda borrador; enviar = true exige datos completos y fotografía. */

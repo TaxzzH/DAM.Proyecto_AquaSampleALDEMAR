@@ -20,7 +20,12 @@ data class MuestraDto(
     @SerialName("foto_url") val fotoUrl: String? = null,
     @SerialName("observaciones") val observaciones: String = "",
     @SerialName("estado") val estado: String,
-    @SerialName("comentario_supervisor") val comentarioSupervisor: String = ""
+    @SerialName("comentario_supervisor") val comentarioSupervisor: String = "",
+    @SerialName("propietario_supabase_id") val propietarioSupabaseId: String? = null,
+    @SerialName("revision_version") val revisionVersion: Long = 0,
+    @SerialName("ultima_revision_por") val ultimaRevisionPor: String? = null,
+    @SerialName("ultima_revision_en") val ultimaRevisionEn: String? = null,
+    @SerialName("numero_muestra") val numeroMuestra: String? = null
 ) {
     fun toJsonObject(): JsonObject = buildJsonObject {
         put("id", id)
@@ -36,6 +41,43 @@ data class MuestraDto(
         put("observaciones", observaciones)
         put("estado", estado)
         put("comentario_supervisor", comentarioSupervisor)
+        propietarioSupabaseId?.let { put("propietario_supabase_id", it) }
+    }
+
+    fun aMuestraLocal(existente: Muestra?): Muestra {
+        val estadoLocal = Estado.entries.firstOrNull { it.name == estado }
+            ?: throw IllegalArgumentException("Estado remoto no reconocido: $estado")
+        val fotoRemota = fotoUrl?.takeIf {
+            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+        }
+
+        return Muestra(
+            id = existente?.id ?: 0,
+            uuid = id,
+            numeroMuestra = numeroMuestra,
+            fechaHora = fechaHora,
+            centro = centro,
+            tren = tren,
+            linea = linea,
+            tramoCm = tramoCm,
+            operador = operador,
+            conteo = conteo,
+            conteoManual = existente?.conteoManual ?: conteo,
+            conteoAsistido = existente?.conteoAsistido ?: 0,
+            calibreMm = calibreMm,
+            fotoPath = existente?.fotoPath ?: fotoRemota,
+            fotoLocalPath = existente?.fotoLocalPath,
+            fotoUrlRemota = fotoRemota,
+            observaciones = observaciones,
+            estado = estadoLocal,
+            comentarioSupervisor = comentarioSupervisor,
+            sincronizada = true,
+            estadoSincronizacion = EstadoSincronizacion.SINCRONIZADA,
+            propietarioSupabaseId = propietarioSupabaseId,
+            revisionVersion = revisionVersion,
+            ultimaRevisionPor = ultimaRevisionPor,
+            ultimaRevisionEn = ultimaRevisionEn
+        )
     }
 }
 
@@ -51,6 +93,7 @@ fun Muestra.aDto(fotoUrlRemota: String? = null): MuestraDto {
 
     return MuestraDto(
         id = uuid,
+        numeroMuestra = numeroMuestra,
         fechaHora = fechaHora,
         centro = centro,
         tren = tren,
@@ -62,6 +105,7 @@ fun Muestra.aDto(fotoUrlRemota: String? = null): MuestraDto {
         fotoUrl = remoteUrl,
         observaciones = observaciones,
         estado = estado.name,
-        comentarioSupervisor = comentarioSupervisor
+        comentarioSupervisor = comentarioSupervisor,
+        propietarioSupabaseId = propietarioSupabaseId
     )
 }

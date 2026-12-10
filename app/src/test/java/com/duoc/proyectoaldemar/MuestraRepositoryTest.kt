@@ -7,8 +7,13 @@ import com.duoc.proyectoaldemar.model.Estado
 import com.duoc.proyectoaldemar.model.EstadoSincronizacion
 import com.duoc.proyectoaldemar.model.Formulario
 import com.duoc.proyectoaldemar.model.Muestra
+import com.duoc.proyectoaldemar.model.MuestraDto
 import com.duoc.proyectoaldemar.model.aDto
 import com.duoc.proyectoaldemar.util.Validador
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +67,8 @@ class MuestraRepositoryTest {
             operador = "OP-01",
             conteo = 500,
             estado = Estado.VALIDADO,
-            estadoSincronizacion = EstadoSincronizacion.PENDIENTE
+            estadoSincronizacion = EstadoSincronizacion.PENDIENTE,
+            propietarioSupabaseId = "9a7f04a0-5721-4dad-90fc-3c462571ebd8"
         )
 
         val dto = muestra.aDto("https://kgkzid4k.us-east.insforge.app/storage/v1/object/public/muestras/foto_123.jpg")
@@ -72,6 +78,64 @@ class MuestraRepositoryTest {
         assertEquals("VALIDADO", dto.estado)
         assertEquals("https://kgkzid4k.us-east.insforge.app/storage/v1/object/public/muestras/foto_123.jpg", dto.fotoUrl)
         assertEquals(500, dto.conteo)
+        assertEquals(muestra.propietarioSupabaseId, dto.propietarioSupabaseId)
+
+        val json = Json.parseToJsonElement(Json.encodeToString(dto)).jsonObject
+        assertEquals(
+            muestra.propietarioSupabaseId,
+            json["propietario_supabase_id"]?.jsonPrimitive?.content
+        )
+    }
+
+    @Test
+    fun dtoRemoto_actualizaRoomSinPerderDatosLocalesNiConteoAsistido() {
+        val existente = Muestra(
+            id = 42,
+            uuid = "sample-uuid",
+            fechaHora = 1L,
+            centro = "Centro antiguo",
+            tren = "Tren 1",
+            linea = "Línea 1",
+            tramoCm = 20,
+            operador = "IF-owner",
+            conteo = 10,
+            conteoManual = 6,
+            conteoAsistido = 4,
+            fotoLocalPath = "/data/foto.jpg",
+            propietarioSupabaseId = "owner",
+            estadoSincronizacion = EstadoSincronizacion.SINCRONIZADA
+        )
+        val remoto = MuestraDto(
+            id = "sample-uuid",
+            fechaHora = 2L,
+            centro = "Centro actualizado",
+            tren = "Tren 1",
+            linea = "Línea 1",
+            tramoCm = 25,
+            operador = "IF-owner",
+            conteo = 12,
+            fotoUrl = "https://example.test/foto.jpg",
+            estado = "VALIDADO",
+            propietarioSupabaseId = "owner",
+            revisionVersion = 3,
+            ultimaRevisionPor = "supervisor-id",
+            ultimaRevisionEn = "2026-12-10T00:00:00Z",
+            numeroMuestra = "M-20261210-063255-123-000001"
+        )
+
+        val fusionada = remoto.aMuestraLocal(existente)
+
+        assertEquals(42L, fusionada.id)
+        assertEquals("Centro actualizado", fusionada.centro)
+        assertEquals(6, fusionada.conteoManual)
+        assertEquals(4, fusionada.conteoAsistido)
+        assertEquals("/data/foto.jpg", fusionada.fotoLocalPath)
+        assertEquals("https://example.test/foto.jpg", fusionada.fotoUrlRemota)
+        assertEquals(Estado.VALIDADO, fusionada.estado)
+        assertEquals("M-20261210-063255-123-000001", fusionada.numeroMuestra)
+        assertEquals(3L, fusionada.revisionVersion)
+        assertEquals("supervisor-id", fusionada.ultimaRevisionPor)
+        assertEquals(EstadoSincronizacion.SINCRONIZADA, fusionada.estadoSincronizacion)
     }
 
     @Test
@@ -104,31 +168,20 @@ class MuestraRepositoryTest {
     }
 
     @Test
-    fun supabaseApi_pruebasDetalladasDeteccionDuplicados() {
+    fun supabaseApi_detectaConflictosDeVersionYNoErroresDeRed() {
         val api = SupabaseMuestraApi()
 
-        val ex23505 = Exception("Database error code 23505: duplicate key value violates unique constraint")
-        assertTrue(api.esErrorConflictoClaveDuplicada(ex23505))
+        val conflicto = Exception("40001 revision_conflict: sample changed")
+        assertTrue(api.esConflictoDeRevision(conflicto))
 
         val exUnknown = UnknownHostException("Unable to resolve host")
-        assertFalse(api.esErrorConflictoClaveDuplicada(exUnknown))
+        assertFalse(api.esConflictoDeRevision(exUnknown))
 
         val exConnect = ConnectException("Connection refused")
-        assertFalse(api.esErrorConflictoClaveDuplicada(exConnect))
+        assertFalse(api.esConflictoDeRevision(exConnect))
 
         val exTimeout = SocketTimeoutException("Read timed out")
-        assertFalse(api.esErrorConflictoClaveDuplicada(exTimeout))
-
-        val ex401 = Exception("HTTP 401 Unauthorized")
-        val ex403 = Exception("HTTP 403 Forbidden")
-        assertFalse(api.esErrorConflictoClaveDuplicada(ex401))
-        assertFalse(api.esErrorConflictoClaveDuplicada(ex403))
-
-        val exPk = Exception("Package configuration error or public key expired")
-        assertFalse(api.esErrorConflictoClaveDuplicada(exPk))
-
-        val ex500 = Exception("HTTP 500 Internal Server Error")
-        assertFalse(api.esErrorConflictoClaveDuplicada(ex500))
+        assertFalse(api.esConflictoDeRevision(exTimeout))
     }
 
     @Test

@@ -35,7 +35,17 @@ class MigracionFotoOfflineRoomTest {
             .addMigrations(*AppDatabase.migraciones()).build()
         try {
             val sqlite = migrated.openHelper.writableDatabase
-            assertEquals(6, sqlite.version)
+            assertEquals(9, sqlite.version)
+            val numeroMuestraColumn = sqlite.query("PRAGMA table_info('muestras')").use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        if (c.getString(c.getColumnIndexOrThrow("name")) == "numeroMuestra") {
+                            add(c.getInt(c.getColumnIndexOrThrow("notnull")))
+                        }
+                    }
+                }.single()
+            }
+            assertEquals(0, numeroMuestraColumn)
             assertEquals(5, migrated.muestraDao().observarTodas().first().size)
             val expectedLocal = listOf("/local/foto.jpg", null, null, null, null)
             val expectedRemote = listOf(null, "http://ejemplo/foto.jpg", "https://ejemplo/foto.jpg", null, null)
