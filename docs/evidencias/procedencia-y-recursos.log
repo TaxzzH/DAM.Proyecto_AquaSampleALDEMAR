@@ -1,0 +1,46 @@
+Proyecto HEAD: b39e408
+Rama de referencia HEAD: 03bfb27
+Estado de Proyecto (solo lectura):
+## feature/migracionInsForge-Supabase-actualizacion
+ M app/src/main/java/com/duoc/proyectoaldemar/AquaSampleApp.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/data/MuestraDao.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/navigation/AppNavigation.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/admin/AdminUsersScreen.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/componentes/AquaTrazButton.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/componentes/AquaTrazTextField.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/detalle/DetalleScreen.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/login/LoginScreen.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/nuevamuestra/AddSampleScreen.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/nuevamuestra/CameraCaptureScreen.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/ui/theme/Color.kt
+ M app/src/main/java/com/duoc/proyectoaldemar/viewmodel/MuestrasViewModel.kt
+ M gradle/libs.versions.toml
+?? app/src/androidTest/java/com/duoc/proyectoaldemar/data/ConsultaAisladaRoomTest.kt
+?? app/src/androidTest/java/com/duoc/proyectoaldemar/ui/AquaTrazNavegacionTest.kt
+?? app/src/main/java/com/duoc/proyectoaldemar/ui/resumen/HistoriaGraficos.kt
+?? app/src/main/java/com/duoc/proyectoaldemar/viewmodel/AmbitoConsulta.kt
+?? app/src/main/java/com/duoc/proyectoaldemar/viewmodel/AnalisisMuestras.kt
+?? app/src/test/java/com/duoc/proyectoaldemar/AnalisisMuestrasTest.kt
+
+Recursos de lanzamiento con SHA-256 verificado frente a Proyecto_penultima_rama:
+7F95C83EE5508ED748539075F0CBB5C677CF213602D187FF268C6398FFDCB832  app\src\main\res\drawable\ic_launcher_background.xml
+01D1A6A6C1234EB7FE270D097EB283D72B9C95AE5118886F1B6573AAD280F1F7  app\src\main\res\drawable\ic_launcher_foreground.xml
+C5C4C142C9EB3EC0697D38C3EF6E97D70AA7F54641534B0C807D918206278B47  app\src\main\res\drawable-hdpi\ic_launcher_foreground.png
+46BDF0629B779EA359AB952666FB6BCCE8DABB330EE6151C4FE9DFAA87E2BFAB  app\src\main\res\drawable-mdpi\ic_launcher_foreground.png
+42CF1D9C75E56CFA84DC60E833C9D1D02AA3DDA0BCD046D48332131A052E90BE  app\src\main\res\drawable-xhdpi\ic_launcher_foreground.png
+50217F9025A46F4F45310D15AADE2F098A9A17E91691B83BF82F72FA13769E18  app\src\main\res\drawable-xxhdpi\ic_launcher_foreground.png
+034B46F8772FE35001BEDA2131A9EB035CDFAC3C417A5CFF1845AE272A561167  app\src\main\res\drawable-xxxhdpi\ic_launcher_foreground.png
+88F7653499EF524126EA5018A99BAF9CC3269E7E584D6205DFDD76DB39F39CC0  app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml
+88F7653499EF524126EA5018A99BAF9CC3269E7E584D6205DFDD76DB39F39CC0  app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml
+271E3AE8494BFB0FB7EBD5F6F769A7AEEE6E2CB47B1A2F25521FEC8E2391EC6D  app\src\main\res\mipmap-hdpi\ic_launcher_round.webp
+CFF81A0247F0B63ACC55C2FDFCC236DCB2DDA18026841E9114BA126AD41A5928  app\src\main\res\mipmap-hdpi\ic_launcher.webp
+39D374AB69331D211EAB3F7B6EDA5C73C2FDBB8EE562B72A30814C4899542961  app\src\main\res\mipmap-mdpi\ic_launcher_round.webp
+038D30AEE7EF8AFF462470A5922BCF0C7D261F60087521CC6F568BE8ADD971A2  app\src\main\res\mipmap-mdpi\ic_launcher.webp
+FB5769E4CA15A28A544EB3FFA3E9ED5C7D6F6D69B16403FFAE39FAE05E43143F  app\src\main\res\mipmap-xhdpi\ic_launcher_round.webp
+2998DA11B9974523E8CA2023756A3F02E7720E078E6E7D2BE2BF8DDF172A7495  app\src\main\res\mipmap-xhdpi\ic_launcher.webp
+5C1F866FA3005D5877628B096ACC26A1530F5B3D78780699F4614BD61F941894  app\src\main\res\mipmap-xxhdpi\ic_launcher_round.webp
+8AC6A9D65C3044F4EAED9EC3AAC749D85CF4DC161DBD22607407CFD776AACE19  app\src\main\res\mipmap-xxhdpi\ic_launcher.webp
+AA6C544BD8AECDED382EAA0856AA84175F4AFA672B0CD66B510BE902FA7F62E7  app\src\main\res\mipmap-xxxhdpi\ic_launcher_round.webp
+29414639DC0882CD4F85D2EB6D77830C10DB040604E1834326CCE35C6C7C6BB0  app\src\main\res\mipmap-xxxhdpi\ic_launcher.webp
+actual | package: name='com.duoc.proyectoaldemar.auditactual' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17' | SHA-256 B6A4A40A0D60763F51A3E5CEC569A73CD7284D69091337F1CF9CD744E4DB880F
+anterior | package: name='com.duoc.proyectoaldemar.auditanterior' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17' | SHA-256 ADDC243144A6FB5632E2F8C9631B29A18AB536232C81A019E9FD04D661DE4338

@@ -1,0 +1,9 @@
+Manifest del APK integrado:
+package: name='com.duoc.proyectoaldemar' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+targetSdkVersion:'35'
+application-label:'AquaTraz'
+launchable-activity: name='com.duoc.proyectoaldemar.MainActivity'  label='AquaTraz' icon=''
+
+SHA-256:
+9C802295150B914C32D0D508C55613DF7E9863839BB8EE8B15D484651B1CE46A  app-debug.apk
+F740E63F2675EF86D29FD4110C28D2D3EEDA26CFBC05413A7D3A0060EE00AE05  app-debug-androidTest.apk

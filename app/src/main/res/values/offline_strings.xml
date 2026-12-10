@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="modo_offline">Modo Offline</string>
+    <string name="trabajar_sin_conexion">Trabajar sin conexión</string>
+    <string name="sin_internet">Sin conexión a internet</string>
+    <string name="red_sin_validar">Red sin internet validado</string>
+    <string name="trabajo_local_aviso">Puedes seguir trabajando en este dispositivo.</string>
+    <string name="conexion_restaurada">Conexión restablecida</string>
+    <string name="conexion_restaurada_login">Ya puedes iniciar sesión.</string>
+    <string name="conexion_restaurada_sync">Tus cambios pendientes se actualizarán cuando sea posible.</string>
+    <string name="conexion_restaurada_local">Tu sesión local sigue activa.</string>
+</resources>

@@ -1,0 +1,20 @@
+AVD AquaTrazAudit aislado. Android 37.0 x86_64. Android Emulator 37.3.10.0.
+Resultado: el dispositivo no arrancó. Extracto de la salida observada:
+
+ERROR        | x86_64 emulation currently requires hardware acceleration!
+CPU acceleration status: Hyper-V detected and Windows Hypervisor Platform is available. Please ensure both the "Hyper-V" and "Windows Hypervisor Platform" features enabled in "Turn Windows features on or off".
+
+Reintento en modo software:
+WARNING      | option -no-accel obsolete, ignored
+ERROR        | x86_64 emulation currently requires hardware acceleration!
+
+ADB: daemon inaccesible en 5037. El transporte local alternativo no produjo un dispositivo utilizable.
+Logcat de la aplicación: no disponible porque no se inició el proceso Android.
+
+Último reintento con -accel off y AVD limpio:
+ERROR        | Failed to retrieve DNS servers list from the system
+WARNING      | Cannot find system DNS servers! Name resolution will be disabled.
+ERROR        | Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required (or set ANDROID_I_WANT_MY_TCG=yes to force TCG software emulation).
+
+Resultado TCG: se inició el proceso del emulador. ADB no confirmó sys.boot_completed tras 60 comprobaciones.
+ADB con servidor local alternativo: tcp:127.0.0.1:5611, error 10060 (tiempo de espera agotado).
